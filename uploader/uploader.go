@@ -23,7 +23,7 @@ var ErrBadToken = errors.New("the server rejected the upload token")
 // Client uploads snapshots and remembers which ones the server already has, so a watch
 // loop that re-reads a file with 12 saved scans only sends the new ones.
 type Client struct {
-	Server string // e.g. https://dev.azdaq.cn
+	Server string // e.g. https://www.azdaq.cn
 	Token  string
 	HTTP   *http.Client
 	sent   map[string]bool

@@ -33,7 +33,7 @@ import (
 	"github.com/azdaq/azdaq-sync/uploader"
 )
 
-const defaultServer = "https://dev.azdaq.cn"
+const defaultServer = "https://www.azdaq.cn"
 
 func main() {
 	wtf := flag.String("wtf", "", "WTF folder, an account's SavedVariables folder, or one .lua file (default: found automatically)")

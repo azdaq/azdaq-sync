@@ -22,7 +22,7 @@ if [ "${1:-}" = "uninstall" ]; then
 fi
 
 : "${AZDAQ_UPLOAD_TOKEN:?set AZDAQ_UPLOAD_TOKEN first}"
-SERVER="${AZDAQ_SERVER:-https://dev.azdaq.cn}"
+SERVER="${AZDAQ_SERVER:-https://www.azdaq.cn}"
 case "$AZDAQ_UPLOAD_TOKEN" in *[!0-9a-fA-F]*) echo "the token should be hex characters only"; exit 1;; esac
 
 cd "$(dirname "$0")/.."

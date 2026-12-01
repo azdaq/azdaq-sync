@@ -1,6 +1,6 @@
 # azdaq-sync — 艾斯达克同步程序
 
-[艾斯达克 AZDAQ](https://dev.azdaq.cn) 是玩家自发的魔兽世界拍卖行物价 K 线网站。
+[艾斯达克 AZDAQ](https://www.azdaq.cn) 是玩家自发的魔兽世界拍卖行物价 K 线网站。
 这个仓库是它**开源的同步部分**：读取游戏存档里的拍卖行扫描，上传到网站。
 
 - `cmd/azdaq-import/` 同步程序（命令行；`-watch` 常驻自动上传）
@@ -62,7 +62,7 @@ AZDAQ_UPLOAD_TOKEN=change-me go run ./cmd/azdaq-import -wtf ".../WTF" -server ht
 AZDAQ_UPLOAD_TOKEN=<token> go run ./cmd/azdaq-import -watch
 ```
 
-一直运行，每 10 秒检查一次存档文件。**游戏 `/reload` 或下线写完文件后**（连续两次检查大小和修改时间都不变，才算写完，避免读到写了一半的文件）自动上传；已经上传过的快照不会重复发送；服务器连不上时下一轮自动重试。不加 `-wtf` 时自动在 `/Applications/World of Warcraft/_forever_/WTF`（Windows 是 `C:\Program Files (x86)\World of Warcraft\_forever_\WTF`）里找。默认上传到 `https://dev.azdaq.cn`。
+一直运行，每 10 秒检查一次存档文件。**游戏 `/reload` 或下线写完文件后**（连续两次检查大小和修改时间都不变，才算写完，避免读到写了一半的文件）自动上传；已经上传过的快照不会重复发送；服务器连不上时下一轮自动重试。不加 `-wtf` 时自动在 `/Applications/World of Warcraft/_forever_/WTF`（Windows 是 `C:\Program Files (x86)\World of Warcraft\_forever_\WTF`）里找。默认上传到 `https://www.azdaq.cn`。
 
 **Mac 开机自动运行**（后台服务，不需要开终端）：
 
