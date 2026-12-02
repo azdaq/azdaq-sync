@@ -3,7 +3,9 @@
 [艾斯达克 AZDAQ](https://www.azdaq.cn) 是玩家自发的魔兽世界拍卖行物价 K 线网站。
 这个仓库是它**开源的同步部分**：读取游戏存档里的拍卖行扫描，上传到网站。
 
-- `cmd/azdaq-import/` 同步程序（命令行；`-watch` 常驻自动上传）
+- `cmd/azdaq-sync/` 同步程序（Windows 图形版：窗口 + 右下角托盘，浏览器授权登录）
+- `cmd/azdaq-import/` 同步程序（命令行，Windows / Mac；`-watch` 常驻自动上传）
+- `gamedir/` 自动查找游戏的 WTF 文件夹
 - `savedvars/` WoW SavedVariables（Lua 数据）解析器 + CBOR 解码，**只解析数据，不执行任何代码**
 - `importer/` 艾斯达克插件 / Auctionator / DungeonsForever 存档 → 快照
 - `uploader/` 上传客户端（不重复发送、服务器连不上自动重试、等文件写完再读）
@@ -15,6 +17,27 @@
 角色 GUID 在本机先做单向哈希，**不读卖家名字、不读账号密码、不读其他任何文件**。
 
 **下载**：Windows / Mac 可执行文件在网站“上传数据”页面，或本仓库的 Releases。上传口令在网站“上传数据”页面生成。
+
+## 图形版（Windows）：`azdaq-sync.exe`
+
+双击运行，右下角托盘出现金掌柜图标，同时打开一个小窗口：
+
+- **登录不经手密码**：点“登录”会打开浏览器，在艾斯达克网站上核对验证码并授权；程序拿到的只是“上传口令”（只能上传扫描数据）。
+- **自动上传**：游戏 `/reload` 或下线写入存档后，程序读取新的扫描并上传。关掉窗口后继续在托盘运行；托盘菜单可以打开窗口、立即同步、暂停、退出。
+- **上传前可以先看**：窗口里“查看将要上传的内容”显示会上传几次扫描，以及一次扫描的原始内容。
+- **角色编号**：用本机随机生成的密钥（保存在设置文件里）做单向哈希后上传，换一台电脑代号就不同，无法反推角色。
+- **开机自动启动**（可选）：写入当前用户的启动项（注册表 `HKCU\Software\Microsoft\Windows\CurrentVersion\Run`），取消勾选即删除。
+
+实现方式：程序在本机 `127.0.0.1` 的随机端口上提供窗口页面（只接受带随机密钥的本机请求），
+窗口由系统自带的 Microsoft Edge 以“应用模式”显示（没有 Edge 时用 Chrome 或默认浏览器）。
+设置保存在 `%AppData%\AZDAQ\config.json`（只有当前用户可读）。
+
+```bash
+./tools/build-gui.sh        # 交叉编译出 dist/azdaq-sync.exe（纯 Go，Mac / Linux 上也能编）
+go run ./cmd/azdaq-sync     # Mac / Linux 上调试：没有托盘，窗口在默认浏览器里打开
+```
+
+## 命令行版：`azdaq-import`
 
 自己编译：
 

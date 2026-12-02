@@ -23,11 +23,11 @@ import (
 	"os"
 	"os/signal"
 	"path/filepath"
-	"runtime"
 	"sort"
 	"syscall"
 	"time"
 
+	"github.com/azdaq/azdaq-sync/gamedir"
 	"github.com/azdaq/azdaq-sync/importer"
 	"github.com/azdaq/azdaq-sync/model"
 	"github.com/azdaq/azdaq-sync/uploader"
@@ -50,7 +50,7 @@ func main() {
 	flag.Parse()
 
 	if *wtf == "" {
-		*wtf = findWTF()
+		*wtf = gamedir.Find()
 		if *wtf == "" {
 			fail("could not find the game's WTF folder; pass it with -wtf\n  (for example \"/Applications/World of Warcraft/_forever_/WTF\")")
 		}
@@ -137,86 +137,19 @@ func runWatch(find func() ([]string, error), up *uploader.Client, opt importer.O
 }
 
 func parseAll(files []string, opt importer.Options, verbose bool) []model.Snapshot {
-	// Auctionator last: AZDAQ and DungeonsForever data tell us the region its keys belong to.
-	files = append([]string(nil), files...)
-	sort.SliceStable(files, func(i, j int) bool {
-		return filepath.Base(files[i]) != "Auctionator.lua" && filepath.Base(files[j]) == "Auctionator.lua"
-	})
-	var all []model.Snapshot
-	for _, f := range files {
-		if opt.Region == 0 && filepath.Base(f) == "Auctionator.lua" {
-			for _, s := range all {
-				if r := importer.RegionOf(s.Market); r > 0 {
-					opt.Region = r
-					break
-				}
-			}
-		}
-		res, err := importer.ParseFile(f, opt)
-		if err != nil {
+	return importer.ParseFiles(files, opt, func(file string, res importer.Result, err error) {
+		switch {
+		case err != nil:
 			logf("✗ %v", err)
-			continue
-		}
-		if verbose {
+		case verbose:
 			printSummary(res)
-		} else {
-			logf("read %s: %d snapshots", filepath.Base(f), len(res.Snapshots))
+		default:
+			logf("read %s: %d snapshots", filepath.Base(file), len(res.Snapshots))
 			for _, w := range res.Warnings {
 				logf("  ! %s", w)
 			}
 		}
-		all = append(all, res.Snapshots...)
-	}
-	return all
-}
-
-// findWTF looks in the usual install locations for the Forever client's WTF folder.
-func findWTF() string {
-	var roots []string
-	switch runtime.GOOS {
-	case "darwin":
-		roots = []string{"/Applications/World of Warcraft"}
-		if home, err := os.UserHomeDir(); err == nil {
-			roots = append(roots, filepath.Join(home, "Applications", "World of Warcraft"))
-		}
-	case "windows":
-		for _, pf := range []string{os.Getenv("ProgramFiles(x86)"), os.Getenv("ProgramFiles")} {
-			if pf != "" {
-				roots = append(roots, filepath.Join(pf, "World of Warcraft"))
-			}
-		}
-		// Players often install on another drive, at the top level or under a games folder.
-		for _, drive := range []string{"C", "D", "E", "F", "G"} {
-			for _, dir := range []string{"", "Program Files (x86)", "Program Files", "Games", "Game", "游戏"} {
-				roots = append(roots, filepath.Join(drive+`:\`, dir, "World of Warcraft"))
-			}
-		}
-	}
-	// The program placed inside the game folder (or one of its subfolders) finds it too.
-	if exe, err := os.Executable(); err == nil {
-		for dir := filepath.Dir(exe); ; dir = filepath.Dir(dir) {
-			roots = append([]string{dir}, roots...)
-			if filepath.Dir(dir) == dir {
-				break
-			}
-		}
-	}
-	for _, r := range roots {
-		if p := filepath.Join(r, "WTF"); filepath.Base(r) == "_forever_" && isDir(p) {
-			return p
-		}
-		for _, flavor := range []string{"_forever_", "_classic_era_", "_classic_"} {
-			if p := filepath.Join(r, flavor, "WTF"); isDir(p) {
-				return p
-			}
-		}
-	}
-	return ""
-}
-
-func isDir(p string) bool {
-	info, err := os.Stat(p)
-	return err == nil && info.IsDir()
+	})
 }
 
 func printSummary(res importer.Result) {

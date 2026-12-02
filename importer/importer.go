@@ -176,3 +176,32 @@ func itemKey(k any) (int, bool) {
 func plural(n int, what string) string { return fmt.Sprintf("%d %s", n, what) }
 
 func trimMarketPart(s string) string { return strings.TrimSpace(strings.ReplaceAll(s, ":", "_")) }
+
+// ParseFiles parses several SavedVariables files and returns all their snapshots.
+// Auctionator files go last: AZDAQ and DungeonsForever data tell us which region its
+// realm keys belong to. each (optional) is called once per file with its result or error.
+func ParseFiles(files []string, opt Options, each func(file string, res Result, err error)) []model.Snapshot {
+	files = append([]string(nil), files...)
+	sort.SliceStable(files, func(i, j int) bool {
+		return filepath.Base(files[i]) != "Auctionator.lua" && filepath.Base(files[j]) == "Auctionator.lua"
+	})
+	var all []model.Snapshot
+	for _, f := range files {
+		if opt.Region == 0 && filepath.Base(f) == "Auctionator.lua" {
+			for _, s := range all {
+				if r := RegionOf(s.Market); r > 0 {
+					opt.Region = r
+					break
+				}
+			}
+		}
+		res, err := ParseFile(f, opt)
+		if each != nil {
+			each(f, res, err)
+		}
+		if err == nil {
+			all = append(all, res.Snapshots...)
+		}
+	}
+	return all
+}

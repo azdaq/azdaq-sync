@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>艾斯达克同步</title>
+<link rel="icon" type="image/png" href="icon-32.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main class="wrap">
+  <header class="top">
+    <img class="face" src="jin-head.webp" width="52" height="52" alt="">
+    <div class="top-txt">
+      <h1>艾斯达克同步</h1>
+      <p>把你扫描的拍卖行价格上传到艾斯达克，画成大家都能看的 K 线</p>
+    </div>
+  </header>
+
+  <section class="card status" id="statusCard" aria-live="polite">
+    <div class="status-row">
+      <span class="dot" id="dot"></span>
+      <div class="status-txt">
+        <h2 id="statusTitle">正在启动…</h2>
+        <p id="statusMsg"></p>
+      </div>
+    </div>
+    <dl class="facts">
+      <div><dt>上次上传</dt><dd id="lastUpload">—</dd></div>
+      <div><dt>本次运行新上传</dt><dd><b id="sumNew">0</b> 次扫描</dd></div>
+    </dl>
+    <div class="acts">
+      <button class="btn" id="syncBtn">立即同步</button>
+      <button class="btn ghost" id="pauseBtn">暂停</button>
+    </div>
+  </section>
+
+  <section class="card" id="accountCard">
+    <h3>账号</h3>
+    <div id="account"></div>
+  </section>
+
+  <section class="card trust">
+    <h3>这个程序做什么</h3>
+    <ul class="checks">
+      <li><b>只读 3 个存档文件</b>：游戏 WTF 文件夹里的 <code>AZDAQ.lua</code>、<code>Auctionator.lua</code>、<code>DungeonsForeverProf.lua</code>。</li>
+      <li><b>不碰游戏本身</b>：不修改游戏文件，不读取游戏内存，不往游戏里注入任何东西。</li>
+      <li><b>只上传物价</b>：物品的价格、数量、名称和鼠标提示。不上传卖家名字、你的角色名、聊天记录或战网账号。</li>
+      <li><b>角色编号不外传</b>：用本机随机生成的密钥换成一串代号再上传，无法还原。</li>
+      <li><b>不经手密码</b>：登录在浏览器里的艾斯达克网站上完成，本程序拿到的只是“上传口令”。</li>
+    </ul>
+    <div class="acts">
+      <button class="btn ghost" id="previewBtn">查看将要上传的内容</button>
+      <button class="link" data-open="source">源代码（GitHub）</button>
+      <button class="link" data-open="privacy">隐私政策</button>
+    </div>
+    <div class="preview" id="preview" hidden></div>
+  </section>
+
+  <section class="card">
+    <h3>设置</h3>
+    <label class="field" for="wtfInput">游戏数据文件夹</label>
+    <p class="hint" id="wtfNow"></p>
+    <div class="row">
+      <input id="wtfInput" type="text" spellcheck="false" autocomplete="off" placeholder="留空 = 自动查找；也可以填游戏安装文件夹">
+      <button class="btn ghost" id="wtfSave">保存</button>
+    </div>
+    <p class="hint" id="wtfFiles"></p>
+    <p class="err" id="settingsErr" hidden></p>
+    <label class="switch" id="autostartRow" hidden>
+      <input type="checkbox" id="autostart">
+      <span><b>开机自动启动</b><small>登录 Windows 后在托盘里静默运行，不弹窗口</small></span>
+    </label>
+  </section>
+
+  <section class="card">
+    <h3>最近动态</h3>
+    <ol class="log" id="log"><li class="empty">还没有动态。</li></ol>
+  </section>
+
+  <footer class="foot">
+    <p>免费 · 开源 · 玩家自发，与暴雪娱乐、网易无关。</p>
+    <p>关掉这个窗口，程序会继续在右下角托盘里运行。</p>
+    <p><button class="link" data-open="site">打开艾斯达克网站</button> · <button class="link" id="quitBtn">退出程序</button> · <span id="ver"></span></p>
+  </footer>
+</main>
+<div class="toast" id="toast" hidden role="status"></div>
+<script src="app.js"></script>
+</body>
+</html>

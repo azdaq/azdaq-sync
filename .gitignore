@@ -2,3 +2,5 @@
 /azdaq-import.exe
 /dist/
 .DS_Store
+/azdaq-sync
+/azdaq-sync.exe
