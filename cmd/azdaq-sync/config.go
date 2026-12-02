@@ -10,7 +10,7 @@ import (
 
 const (
 	appName       = "艾斯达克同步"
-	appVersion    = "0.1.1"
+	appVersion    = "0.1.2"
 	defaultServer = "https://www.azdaq.cn"
 	sourceURL     = "https://github.com/azdaq/azdaq-sync"
 	// termsVersion is the version of 数据共享说明 (ui/app.js TERMS). Raise it when the text
