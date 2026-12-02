@@ -433,6 +433,19 @@ func TestAuctionatorChunkedRealm(t *testing.T) {
 	if len(snaps) != 1 || len(snaps[0].Items) != 3 || snaps[0].Market != "forever:5:100" || len(warn) != 0 {
 		t.Fatalf("chunked realm: %+v warnings %v", snaps, warn)
 	}
+	// The realm the game has open is saved as a plain table in the chunk's place, and a
+	// realm nobody scanned as a table (or CBOR) with only Auctionator's own notes: the
+	// first is read like any other, the second is passed over without a warning.
+	empty := savedvars.Table{"suffixes": true, "version": int64(2)}
+	db = savedvars.Table{"__dbversion": int64(8),
+		"PvP Alliance": savedvars.Table{int64(1): savedvars.Table{"14047": item(2600), "7078": item(45000), "suffixes": true, "version": int64(2)},
+			"version": int64(2), "serialized": true},
+		"PvE Alliance": savedvars.Table{int64(1): empty, "version": int64(2), "serialized": true},
+		"PvE Horde":    savedvars.Table{int64(1): string(savedvars.EncodeCBOR(empty)), "serialized": true}}
+	snaps, warn = FromAuctionator(db, o)
+	if len(snaps) != 1 || len(snaps[0].Items) != 2 || snaps[0].Faction != model.Alliance || snaps[0].Market != "forever:5:100" || len(warn) != 0 {
+		t.Fatalf("open and empty realms: %+v warnings %v", snaps, warn)
+	}
 	// An unrecognised layout must warn instead of silently producing nothing.
 	_, warn = FromAuctionator(savedvars.Table{"__dbversion": int64(8), "PvE": savedvars.Table{"weird": int64(1)}}, o)
 	if !strings.Contains(strings.Join(warn, " "), "no daily prices found") {

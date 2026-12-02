@@ -78,9 +78,12 @@ func FromAuctionator(db savedvars.Table, opt Options) ([]model.Snapshot, []strin
 		observer := HashObserver(opt.Salt, "auctionator:"+realm)
 
 		byDay := map[int64]map[string]model.ItemObs{}
-		bad := 0
+		bad, entries := 0, 0
 		for k, v := range data {
 			key, _ := k.(string)
+			if key != "suffixes" && key != "version" { // Auctionator's own notes, not items
+				entries++
+			}
 			id, ok := auctionatorItemID(key)
 			if !ok {
 				continue // gear with item level, battle pets, random suffixes: not tracked yet
@@ -112,7 +115,7 @@ func FromAuctionator(db savedvars.Table, opt Options) ([]model.Snapshot, []strin
 		if bad > 0 {
 			warn = append(warn, fmt.Sprintf("%s: %s with unreadable data skipped", realm, plural(bad, "items")))
 		}
-		if len(byDay) == 0 {
+		if len(byDay) == 0 && entries > 0 { // nothing in it at all = a realm nobody scanned: nothing to say
 			warn = append(warn, realm+": no daily prices found (unrecognised layout?)")
 		}
 		days := make([]int64, 0, len(byDay))
@@ -167,21 +170,24 @@ func realmTable(v any) (savedvars.Table, error) {
 		// complete CBOR map of some items. Decode every chunk and merge them.
 		if x["serialized"] == true {
 			merged := savedvars.Table{}
+			// A chunk is CBOR text, or a plain table: the game saves the realm it has
+			// open that way, and a realm nobody scanned yet as a table with no items.
 			for i := int64(1); i <= int64(len(x)); i++ {
-				chunk, ok := x[i].(string)
-				if !ok {
+				var part savedvars.Table
+				switch chunk := x[i].(type) {
+				case savedvars.Table:
+					part = chunk
+				case string:
+					var err error
+					if part, err = realmTable(chunk); err != nil {
+						return nil, fmt.Errorf("chunk %d: %w", i, err)
+					}
+				default:
 					continue
-				}
-				part, err := realmTable(chunk)
-				if err != nil {
-					return nil, fmt.Errorf("chunk %d: %w", i, err)
 				}
 				for k, v := range part {
 					merged[k] = v
 				}
-			}
-			if len(merged) == 0 {
-				return nil, fmt.Errorf("serialized realm has no readable chunks")
 			}
 			return merged, nil
 		}
