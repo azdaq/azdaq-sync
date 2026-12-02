@@ -41,7 +41,19 @@ function toast(msg) {
   clearTimeout(toastTimer); toastTimer = setTimeout(function () { t.hidden = true; }, 3200);
 }
 
+// 数据共享说明. Version 1 (config.go termsVersion): raise the number there when this
+// changes in substance, so everyone is asked again.
+var TERMS =
+  '<p class="lead"><b>艾斯达克</b>（azdaq.cn）是玩家自发的免费物价观察站，致力于让艾泽拉斯的拍卖行物价公开透明：帮大家看清行情、合理定价，少花冤枉金币。</p>' +
+  '<p><b>一、读取什么</b>：只读取你电脑上魔兽世界存档文件夹（WTF）里这 3 个插件的存档：<b>AZDAQ、Auctionator、DungeonsForever</b>。不读其他文件，不读游戏内存，不修改游戏。</p>' +
+  '<p><b>二、上传什么</b>：拍卖行扫描结果，即物品的<b>价格、数量、名称和说明文字</b>，以及市场（服务器）、阵营、扫描时间；另有一个在本机加密的角色代号，用来区分不同扫描者，无法还原成角色名。</p>' +
+  '<p><b>三、不上传什么</b>：密码、角色名、卖家名字、聊天、背包、金币余额等其他任何游戏数据。登录在网页上完成，本程序不接触密码。</p>' +
+  '<p><b>四、用来做什么</b>：和其他玩家分享的数据汇总，生成艾斯达克网站上公开的物价 K 线、指数和涨跌榜，免费给所有玩家查看。数据不出售，不做商业用途；明显异常的数据会被剔除。</p>' +
+  '<p><b>五、你可以随时退出</b>：在本程序里暂停或退出登录；在网站「贡献数据」页删除上传凭证；需要删除已上传的数据，可通过网站上的联系方式找我们。</p>' +
+  '<p><b>六、提醒</b>：本程序是免费开源的非官方工具，与暴雪娱乐、网易无关联。第三方插件和工具的使用以游戏官方规则为准，请自行留意相关公告。</p>';
+
 var STATUS = {
+  "need-terms": { dot: "warn", title: "请先同意数据共享说明", msg: "看完下面的说明并同意后，才会开始上传。" },
   "need-login": { dot: "warn", title: "还没有登录", msg: "登录后开始上传。" },
   "no-game": { dot: "bad", title: "没找到游戏文件夹", msg: "请到“设置”里选一下游戏的 Wow.exe。" },
   "paused": { dot: "", title: "已暂停", msg: "不读取，不上传。" },
@@ -60,6 +72,7 @@ function render(st) {
   $("syncBtn").disabled = !st.loggedIn || st.paused || st.status === "uploading";
   $("pauseBtn").textContent = st.paused ? "继续同步" : "暂停";
   $("pauseBtn").disabled = !st.loggedIn;
+  renderTerms(st);
   renderAccount(st);
   renderAddon(st);
   renderUpdate(st);
@@ -123,8 +136,20 @@ function renderAddon(st) {
   card.innerHTML = h;
 }
 
+/* ---------- 数据共享说明: agree before signing in ---------- */
+function renderTerms(st) {
+  var card = $("termsCard");
+  card.hidden = !!st.termsOk;
+  if (card.hidden) return;
+  if (!$("termsBox").innerHTML) $("termsBox").innerHTML = TERMS;
+  $("termsBtn").textContent = st.loggedIn ? "同意并继续同步" : "同意并登录";
+  $("termsBtn").disabled = !$("termsAgree").checked;
+}
+
 var accountKey = "";
 function renderAccount(st) {
+  $("account").hidden = !st.termsOk && !st.loggedIn;   // the terms card has the sign-in button
+  if ($("account").hidden) return;
   var key = [st.loggedIn, st.username, st.login && st.login.code, st.login && st.login.error].join("|");
   if (key === accountKey) return;   // do not rebuild buttons while the user is clicking them
   accountKey = key;
@@ -216,6 +241,21 @@ document.addEventListener("click", function (e) {
   accountKey = "";
   act(p).then(function () { a.disabled = false; });
 });
+$("termsAgree").addEventListener("change", function () { $("termsBtn").disabled = !this.checked; });
+$("termsBtn").addEventListener("click", function () {
+  var b = $("termsBtn"), signIn = !(last && last.loggedIn);
+  b.disabled = true;
+  call("POST", "/api/terms").then(function (st) {
+    accountKey = ""; render(st);
+    return signIn ? act(call("POST", "/api/login")) : toast("已同意，开始同步。");
+  }).catch(function (e) { toast(e.message); b.disabled = false; });
+});
+$("termsToggle").addEventListener("click", function () {
+  var box = $("termsRead");
+  if (!box.innerHTML) box.innerHTML = TERMS;
+  box.hidden = !box.hidden;
+  this.textContent = box.hidden ? "数据共享说明" : "收起说明";
+});
 $("syncBtn").addEventListener("click", function () { call("POST", "/api/sync").then(function () { toast("正在重新读取存档文件…"); setTimeout(refresh, 600); }).catch(function (e) { toast(e.message); }); });
 $("pauseBtn").addEventListener("click", function () { act(call("POST", "/api/settings", { paused: !(last && last.paused) })); });
 $("wtfInput").addEventListener("input", function () { wtfDirty = true; });
@@ -256,6 +296,17 @@ try {
   };
   bc.postMessage("opened");
 } catch (e) {}
+
+// Fixed window size (shell_windows.go windowW/H): the program also takes away the resize
+// border; if the window gets resized anyway (keyboard, snap layouts), put it back.
+// (In a normal browser tab resizeTo does nothing, so this is harmless there.)
+var WIN_W = 440, WIN_H = 600, sizeTimer = 0;
+function keepSize() {
+  if (window.outerWidth === WIN_W && window.outerHeight === WIN_H) return;
+  try { window.resizeTo(WIN_W, WIN_H); } catch (e) {}
+}
+keepSize();
+window.addEventListener("resize", function () { clearTimeout(sizeTimer); sizeTimer = setTimeout(keepSize, 150); });
 
 refresh();
 setInterval(refresh, 1500);

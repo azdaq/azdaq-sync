@@ -17,6 +17,7 @@ button,input{font:inherit;color:inherit}
 button{cursor:pointer}
 button:focus-visible,input:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
 code{font-family:var(--num);font-size:.92em;background:var(--panel-2);border:1px solid var(--line);border-radius:4px;padding:0 4px}
+html,body{overflow-x:hidden}
 .wrap{max-width:520px;margin:0 auto;padding:12px 14px 14px;display:flex;flex-direction:column;gap:10px}
 .page{display:flex;flex-direction:column;gap:10px}
 
@@ -86,8 +87,20 @@ code{font-family:var(--num);font-size:.92em;background:var(--panel-2);border:1px
 .row input{flex:1;min-width:0;min-height:32px;padding:0 10px;border:1px solid var(--line);border-radius:8px;background:var(--panel-2);font-size:13px}
 .switch{display:flex;gap:8px;align-items:center;margin-top:12px;padding-top:12px;border-top:1px solid var(--line);cursor:pointer;font-size:13px}
 .switch input{width:16px;height:16px;accent-color:var(--gold)}
-.about{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;font-size:12.5px;color:var(--muted)}
-.about .link{font-size:12.5px}
+.foot .about{display:flex;justify-content:center;flex-wrap:wrap;gap:4px 14px;align-items:center;margin-bottom:2px}
+.foot .about .link{font-size:11.5px}
+.quit-row{display:flex;align-items:center;justify-content:space-between;gap:12px;font-size:12.5px;color:var(--muted)}
+
+.terms-card{border-color:var(--gold)}
+.terms{max-height:190px;overflow:auto;padding:10px 12px;background:var(--panel-2);border:1px solid var(--line);border-radius:8px;
+  font-size:12.5px;line-height:1.65;color:var(--muted)}
+.terms p{margin:0 0 6px}
+.terms p:last-child{margin-bottom:0}
+.terms b{color:var(--fg)}
+.terms .lead{color:var(--fg)}
+#termsRead{margin-top:12px;max-height:none}
+.agree{display:flex;gap:8px;align-items:flex-start;margin-top:10px;font-size:12.5px;cursor:pointer}
+.agree input{width:16px;height:16px;margin-top:2px;flex:none;accent-color:var(--gold)}
 
 .log{list-style:none;margin:0;padding:0;max-height:92px;overflow:auto;font-size:12.5px;display:flex;flex-direction:column;gap:6px}
 .log li{display:grid;grid-template-columns:44px minmax(0,1fr);gap:8px}

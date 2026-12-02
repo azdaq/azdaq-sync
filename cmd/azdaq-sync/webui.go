@@ -72,6 +72,7 @@ func startWebUI(e *Engine, sh shell) (*webUI, error) {
 	mux.HandleFunc("POST /api/show", u.show)
 	mux.HandleFunc("GET /api/state", u.auth(u.state))
 	mux.HandleFunc("GET /api/preview", u.auth(u.preview))
+	mux.HandleFunc("POST /api/terms", u.auth(u.acceptTerms))
 	mux.HandleFunc("POST /api/login", u.auth(u.login))
 	mux.HandleFunc("POST /api/login/cancel", u.auth(u.loginCancel))
 	mux.HandleFunc("POST /api/logout", u.auth(u.logout))
@@ -194,6 +195,14 @@ func (u *webUI) preview(w http.ResponseWriter, r *http.Request) {
 func (u *webUI) login(w http.ResponseWriter, r *http.Request) {
 	if err := u.e.StartLogin(); err != nil {
 		fail(w, http.StatusBadGateway, err.Error())
+		return
+	}
+	u.state(w, r)
+}
+
+func (u *webUI) acceptTerms(w http.ResponseWriter, r *http.Request) {
+	if err := u.e.AcceptTerms(); err != nil {
+		fail(w, http.StatusInternalServerError, "保存设置失败："+err.Error())
 		return
 	}
 	u.state(w, r)

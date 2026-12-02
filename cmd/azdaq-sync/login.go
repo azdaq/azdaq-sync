@@ -58,6 +58,9 @@ func postJSON(ctx context.Context, url string, in, out any) (int, string, error)
 
 // StartLogin begins a browser sign-in (replacing one in progress) and opens the page.
 func (e *Engine) StartLogin() error {
+	if e.config().Terms < termsVersion {
+		return errors.New("请先阅读并同意《数据共享说明》，再登录。")
+	}
 	server := strings.TrimRight(e.config().Server, "/")
 	ctx, cancel := context.WithCancel(context.Background())
 	var start struct {
@@ -156,6 +159,15 @@ func (e *Engine) pollLogin(ctx context.Context, p *pendingLogin, server, secret 
 		e.logf("ok", "已登录账号 %s。", out.Username)
 		return
 	}
+}
+
+// AcceptTerms records that the player agreed to the current 数据共享说明.
+func (e *Engine) AcceptTerms() error {
+	if err := e.update(func(c *Config) { c.Terms = termsVersion }); err != nil {
+		return err
+	}
+	e.logf("ok", "已同意《数据共享说明》（第 %d 版）。", termsVersion)
+	return nil
 }
 
 // Logout forgets the token on this computer. (The token itself stays valid on the server

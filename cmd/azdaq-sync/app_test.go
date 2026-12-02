@@ -15,6 +15,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/azdaq/azdaq-sync/release"
 )
@@ -383,4 +384,47 @@ func TestSelfUpdateAgainstSite(t *testing.T) {
 		t.Fatalf("update from %s: %v", server, err)
 	}
 	t.Logf("verified build %s, %d bytes, signed with the built-in release key", info.Version, len(data))
+}
+
+func TestTermsBeforeSignIn(t *testing.T) {
+	dir := t.TempDir()
+	cfg, err := loadConfig(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	cfg.Server = "http://127.0.0.1:1" // never reached: sign-in is refused first
+	e := newEngine(dir, cfg, nil)
+	if st := e.State(); st.TermsOK {
+		t.Fatal("a fresh install has not agreed yet")
+	}
+	if err := e.StartLogin(); err == nil || !strings.Contains(err.Error(), "数据共享说明") {
+		t.Fatalf("sign-in before agreeing: %v", err)
+	}
+
+	// An old install that is already signed in stops uploading until the player agrees.
+	cfg.Token = "tok"
+	e = newEngine(dir, cfg, nil)
+	ctx, cancel := context.WithCancel(context.Background())
+	go e.Run(ctx)
+	waitFor(t, func() bool { return e.State().Status == statusNeedTerms })
+
+	if err := e.AcceptTerms(); err != nil {
+		t.Fatal(err)
+	}
+	waitFor(t, func() bool { return e.State().Status != statusNeedTerms })
+	cancel()
+	if again, _ := loadConfig(dir); again.Terms != termsVersion {
+		t.Errorf("agreement not saved: %d", again.Terms)
+	}
+}
+
+func waitFor(t *testing.T, ok func() bool) {
+	t.Helper()
+	for i := 0; i < 100; i++ {
+		if ok() {
+			return
+		}
+		time.Sleep(20 * time.Millisecond)
+	}
+	t.Fatal("timed out")
 }

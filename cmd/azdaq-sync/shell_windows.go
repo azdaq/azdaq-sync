@@ -10,6 +10,8 @@ import (
 	"os/exec"
 	"path/filepath"
 	"runtime"
+	"strings"
+	"sync"
 	"syscall"
 	"time"
 	"unicode/utf16"
@@ -73,9 +75,11 @@ func (s *winShell) ShowWindow() {
 	}
 	if b := appBrowser(); b != "" {
 		cmd := exec.Command(b, "--app="+s.url, "--user-data-dir="+filepath.Join(s.dir, "window"),
-			"--window-size=440,560", "--no-first-run", "--no-default-browser-check", "--disable-sync")
+			fmt.Sprintf("--window-size=%d,%d", windowW, windowH),
+			"--no-first-run", "--no-default-browser-check", "--disable-sync")
 		if cmd.Start() == nil {
 			go func() { _ = cmd.Wait() }()
+			go lockWindowSize()
 			return
 		}
 	}
@@ -132,6 +136,7 @@ func (s *winShell) Restart() error {
 }
 
 var statusText = map[string]string{
+	statusNeedTerms: "需要先同意数据共享说明",
 	statusNeedLogin: "还没有登录",
 	statusNoGame:    "没有找到游戏文件夹",
 	statusPaused:    "已暂停",
@@ -204,6 +209,68 @@ func showFatal(msg string) {
 	t, _ := syscall.UTF16PtrFromString(appName)
 	m, _ := syscall.UTF16PtrFromString(msg)
 	windows.NewLazySystemDLL("user32.dll").NewProc("MessageBoxW").Call(0, uintptr(unsafe.Pointer(m)), uintptr(unsafe.Pointer(t)), 0x10)
+}
+
+/* ---------- a window of fixed size ---------- */
+
+// The window's outer size in DIPs (ui/app.js keeps the same numbers).
+const windowW, windowH = 440, 600
+
+// lockWindowSize takes the resizable border and the maximize button off our window, so
+// it keeps the size the page was designed for. The browser creates the window a moment
+// after it starts, so this looks for it for a few seconds: a top-level browser window
+// ("Chrome_WidgetWin_1") whose title is the program's name. The page also snaps itself
+// back if it is resized anyway (ui/app.js).
+func lockWindowSize() {
+	lockOnce.Do(func() { lockCB = windows.NewCallback(lockOne) }) // callbacks are never freed: make one
+	enum := windows.NewLazySystemDLL("user32.dll").NewProc("EnumWindows")
+	for i := 0; i < 40; i++ { // ~10 s
+		time.Sleep(250 * time.Millisecond)
+		enum.Call(lockCB, 0)
+	}
+}
+
+var (
+	lockOnce sync.Once
+	lockCB   uintptr
+)
+
+// lockOne is the EnumWindows callback: it fixes the size of h if h is our window.
+func lockOne(h, _ uintptr) uintptr {
+	user32 := windows.NewLazySystemDLL("user32.dll")
+	className := user32.NewProc("GetClassNameW")
+	text := user32.NewProc("GetWindowTextW")
+	visible := user32.NewProc("IsWindowVisible")
+	getLong := user32.NewProc("GetWindowLongPtrW")
+	setLong := user32.NewProc("SetWindowLongPtrW")
+	setPos := user32.NewProc("SetWindowPos")
+	const (
+		gwlStyle       = ^uintptr(15) // GWL_STYLE = -16
+		wsThickFrame   = 0x00040000
+		wsMaximizeBox  = 0x00010000
+		swpNoSize      = 0x0001
+		swpNoMove      = 0x0002
+		swpNoZOrder    = 0x0004
+		swpNoActivate  = 0x0010
+		swpFrameChange = 0x0020
+	)
+	str := func(p *windows.LazyProc, h uintptr) string {
+		buf := make([]uint16, 256)
+		n, _, _ := p.Call(h, uintptr(unsafe.Pointer(&buf[0])), uintptr(len(buf)))
+		return syscall.UTF16ToString(buf[:n])
+	}
+	if v, _, _ := visible.Call(h); v == 0 {
+		return 1
+	}
+	if str(className, h) != "Chrome_WidgetWin_1" || !strings.HasPrefix(str(text, h), appName) {
+		return 1
+	}
+	style, _, _ := getLong.Call(h, gwlStyle)
+	if style&(wsThickFrame|wsMaximizeBox) != 0 {
+		setLong.Call(h, gwlStyle, style&^(wsThickFrame|wsMaximizeBox))
+		setPos.Call(h, 0, 0, 0, 0, 0, swpNoSize|swpNoMove|swpNoZOrder|swpNoActivate|swpFrameChange)
+	}
+	return 1
 }
 
 /* ---------- "choose Wow.exe" dialog ---------- */

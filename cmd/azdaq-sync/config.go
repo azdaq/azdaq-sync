@@ -13,6 +13,9 @@ const (
 	appVersion    = "0.1.0"
 	defaultServer = "https://www.azdaq.cn"
 	sourceURL     = "https://github.com/azdaq/azdaq-sync"
+	// termsVersion is the version of 数据共享说明 (ui/app.js TERMS). Raise it when the text
+	// changes in substance: everyone is asked to agree again before uploading continues.
+	termsVersion = 1
 )
 
 // Config is everything the program remembers between runs. It lives in the user's own
@@ -26,6 +29,9 @@ type Config struct {
 	// so the hash cannot be turned back into a character by trying every ID.
 	Salt   string `json:"salt"`
 	Paused bool   `json:"paused,omitempty"`
+	// Terms is the version of 数据共享说明 the player agreed to; nothing is uploaded and
+	// sign-in is refused until it is termsVersion.
+	Terms int `json:"terms,omitempty"`
 }
 
 func configDir() (string, error) {

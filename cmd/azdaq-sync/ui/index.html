@@ -39,6 +39,12 @@
         <button class="btn ghost" id="pauseBtn">暂停</button>
       </div>
     </section>
+    <section class="card terms-card" id="termsCard" hidden>
+      <h3>数据共享说明</h3>
+      <div class="terms" id="termsBox" tabindex="0"></div>
+      <label class="agree"><input type="checkbox" id="termsAgree"> <span>我已阅读并同意《数据共享说明》，愿意把上述拍卖行数据分享给艾斯达克</span></label>
+      <div class="acts"><button class="btn" id="termsBtn" disabled>同意并登录</button></div>
+    </section>
     <section class="card" id="account"></section>
     <section class="card" id="addonCard" hidden></section>
     <section class="card slim">
@@ -58,9 +64,10 @@
       </ul>
       <div class="acts">
         <button class="btn ghost" id="previewBtn">查看将要上传的内容</button>
-        <button class="link" data-open="source">源代码</button>
+        <button class="link" id="termsToggle">数据共享说明</button>
         <button class="link" data-open="privacy">隐私政策</button>
       </div>
+      <div class="terms" id="termsRead" hidden></div>
       <div class="preview" id="preview" hidden></div>
     </section>
   </div>
@@ -81,15 +88,17 @@
         <span>开机自动启动（只在托盘运行）</span>
       </label>
     </section>
-    <section class="card slim about">
-      <span id="ver"></span>
-      <button class="link" data-open="site">艾斯达克网站</button>
-      <button class="link" data-open="source">源代码</button>
-      <button class="link" id="quitBtn">退出程序</button>
+    <section class="card slim quit-row">
+      <span>退出后不再自动上传</span>
+      <button class="btn ghost" id="quitBtn">退出程序</button>
     </section>
   </div>
 
-  <footer class="foot"><p>关闭窗口后，程序将在系统托盘继续运行</p><p>免费开源 · 非官方工具，与暴雪娱乐、网易无关联</p></footer>
+  <footer class="foot">
+    <p class="about"><span id="ver"></span><button class="link" data-open="site">艾斯达克网站</button><button class="link" data-open="source">源代码</button></p>
+    <p>关闭窗口后，程序将在系统托盘继续运行</p>
+    <p>免费开源 · 非官方工具，与暴雪娱乐、网易无关联</p>
+  </footer>
 </main>
 <div class="toast" id="toast" hidden role="status"></div>
 <script src="app.js"></script>

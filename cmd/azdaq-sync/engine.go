@@ -20,6 +20,7 @@ import (
 
 // Status values shown in the window and the tray.
 const (
+	statusNeedTerms = "need-terms" // 数据共享说明 not agreed to (yet, or since it changed)
 	statusNeedLogin = "need-login" // no upload token yet, or the server rejected it
 	statusNoGame    = "no-game"    // the game's WTF folder was not found
 	statusPaused    = "paused"
@@ -120,6 +121,9 @@ func (e *Engine) Run(ctx context.Context) {
 		cfg, rejected := e.cfg, e.rejected
 		e.mu.Unlock()
 		switch {
+		case cfg.Terms < termsVersion:
+			e.setStatus(statusNeedTerms, "")
+			e.wait(ctx, 0)
 		case cfg.Token == "" || rejected:
 			msg := ""
 			if rejected {
@@ -296,6 +300,7 @@ type stateView struct {
 	Status     string     `json:"status"`
 	Message    string     `json:"message"`
 	LoggedIn   bool       `json:"loggedIn"`
+	TermsOK    bool       `json:"termsOk"` // the player agreed to the current 数据共享说明
 	Username   string     `json:"username"`
 	Login      *loginView `json:"login"`
 	WTF        string     `json:"wtf"`        // folder in use ("" = not found)
@@ -318,7 +323,7 @@ func (e *Engine) State() stateView {
 	v := stateView{
 		App: appName, Version: appVersion, Server: e.cfg.Server, SourceURL: sourceURL,
 		Status: e.status, Message: e.message,
-		LoggedIn: e.cfg.Token != "" && !e.rejected, Username: e.cfg.Username,
+		LoggedIn: e.cfg.Token != "" && !e.rejected, Username: e.cfg.Username, TermsOK: e.cfg.Terms >= termsVersion,
 		WTF: e.wtf, WTFSetting: e.cfg.WTF, Paused: e.cfg.Paused,
 		LastResult: e.lastResult, Totals: e.sum,
 		Files: shortPaths(e.wtf, e.files), Log: append([]logLine(nil), e.log...),
