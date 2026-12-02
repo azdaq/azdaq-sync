@@ -3,7 +3,8 @@
 //
 // What it reads: only AZDAQ.lua, Auctionator.lua and DungeonsForeverProf.lua in the game's
 // WTF/Account/<account>/SavedVariables folders. It never touches the running game and
-// never changes game files. What leaves the computer: item prices, quantities, item names
+// never changes the game itself; the one thing it writes in the game folder is the AZDAQ
+// addon, when the player presses 安装插件. What leaves the computer: item prices, quantities, item names
 // and tooltips, and a salted hash in place of the character ID.
 //
 // Flags: -background starts without opening the window (used by "start with Windows").
@@ -44,6 +45,7 @@ func main() {
 	defer os.Remove(filepath.Join(dir, "instance.json"))
 
 	go e.Run(ctx)
+	go e.addonLoop(ctx)
 	sh.Run(ctx, e, ui.URL(), !*background) // blocks until quit
 	cancel()
 }

@@ -61,6 +61,8 @@ type Engine struct {
 	login      *pendingLogin
 	client     *uploader.Client
 	clientKey  string
+	addon      addonInfo // the addon version the website offers (see addon.go)
+	addonAt    time.Time
 
 	wake chan struct{} // config changed, sign-in finished, "sync now"
 }
@@ -300,6 +302,7 @@ type stateView struct {
 	Paused     bool       `json:"paused"`
 	Autostart  *bool      `json:"autostart"` // null = not available on this system
 	CanPick    bool       `json:"canPick"`   // a file dialog for Wow.exe is available
+	Addon      addonView  `json:"addon"`
 	LastUpload int64      `json:"lastUpload"`
 	LastResult string     `json:"lastResult"`
 	Totals     totals     `json:"totals"`

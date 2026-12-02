@@ -1,9 +1,15 @@
 package main
 
 import (
+	"archive/zip"
+	"bytes"
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
 	"net/http"
 	"net/http/cookiejar"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"strings"
@@ -136,5 +142,111 @@ func TestResolveWTF(t *testing.T) {
 	}
 	if _, err := resolveWTF(filepath.Join(root, "missing")); err == nil {
 		t.Error("a missing folder must be refused")
+	}
+}
+
+func zipOf(t *testing.T, files map[string]string) []byte {
+	t.Helper()
+	var buf bytes.Buffer
+	zw := zip.NewWriter(&buf)
+	for name, body := range files {
+		w, err := zw.Create(name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		w.Write([]byte(body))
+	}
+	zw.Close()
+	return buf.Bytes()
+}
+
+func TestInstallAddon(t *testing.T) {
+	game := t.TempDir()
+	wtf := filepath.Join(game, "_forever_", "WTF")
+	os.MkdirAll(wtf, 0o755)
+	addons := addonsDir(wtf)
+	if addons != filepath.Join(game, "_forever_", "Interface", "AddOns") || addonsDir(filepath.Join(wtf, "Account", "ME")) != "" {
+		t.Fatalf("addonsDir = %q", addons)
+	}
+	if got := installedAddon(addons); got != "" {
+		t.Fatalf("nothing installed yet, got %q", got)
+	}
+
+	good := zipOf(t, map[string]string{"AZDAQ/AZDAQ.toc": "## Interface: 11508\n## Version: 0.4.2\nCore.lua\n", "AZDAQ/Core.lua": "-- code"})
+	sum := sha256.Sum256(good)
+	info := addonInfo{Version: "0.4.2", URL: "/download/AZDAQ-0.4.2.zip", SHA256: hex.EncodeToString(sum[:]), Size: int64(len(good))}
+	served := good
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/api/addon":
+			json.NewEncoder(w).Encode(info)
+		case info.URL:
+			w.Write(served)
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	defer srv.Close()
+
+	dir := t.TempDir()
+	cfg, _ := loadConfig(dir)
+	cfg.Server, cfg.WTF = srv.URL, wtf
+	e := newEngine(dir, cfg, nil)
+
+	if v, err := e.InstallAddon(context.Background()); err != nil || v != "0.4.2" {
+		t.Fatalf("install: %q %v", v, err)
+	}
+	if st := e.addonState(); st.Installed != "0.4.2" || st.Latest != "0.4.2" || st.Folder != addons {
+		t.Errorf("state after install: %+v", st)
+	}
+
+	// An update replaces the folder as a whole: files of the old version do not linger.
+	os.WriteFile(filepath.Join(addons, "AZDAQ", "Old.lua"), []byte("x"), 0o644)
+	os.WriteFile(filepath.Join(addons, "AZDAQ", "AZDAQ.toc"), []byte("## Version: 0.4.1\n"), 0o644)
+	if v, err := e.InstallAddon(context.Background()); err != nil || v != "0.4.2" {
+		t.Fatalf("update: %q %v", v, err)
+	}
+	if exists(filepath.Join(addons, "AZDAQ", "Old.lua")) {
+		t.Error("the old version's file is still there")
+	}
+	if left, _ := filepath.Glob(filepath.Join(addons, "AZDAQ.azdaq-*")); len(left) != 0 {
+		t.Errorf("temporary folders left behind: %v", left)
+	}
+
+	// A download that does not match the published checksum is refused, the addon untouched.
+	served = zipOf(t, map[string]string{"AZDAQ/AZDAQ.toc": "## Version: 6.6.6\n"})
+	if _, err := e.InstallAddon(context.Background()); err == nil {
+		t.Error("a tampered download must be refused")
+	}
+	if got := installedAddon(addons); got != "0.4.2" {
+		t.Errorf("addon after a refused download: %q", got)
+	}
+}
+
+// Archives that try to write outside the addon folder are refused entirely.
+func TestInstallAddonRefusesBadArchives(t *testing.T) {
+	for name, files := range map[string]map[string]string{
+		"parent path":   {"AZDAQ/AZDAQ.toc": "## Version: 1\n", "AZDAQ/../../evil.lua": "x"},
+		"other folder":  {"AZDAQ/AZDAQ.toc": "## Version: 1\n", "Other/x.lua": "x"},
+		"top level":     {"AZDAQ/AZDAQ.toc": "## Version: 1\n", "evil.exe": "x"},
+		"backslash":     {"AZDAQ/AZDAQ.toc": "## Version: 1\n", `AZDAQ/..\..\evil.lua`: "x"},
+		"drive letter":  {"AZDAQ/AZDAQ.toc": "## Version: 1\n", "AZDAQ/C:/evil.lua": "x"},
+		"no toc at all": {"AZDAQ/Core.lua": "x"},
+	} {
+		addons := filepath.Join(t.TempDir(), "AddOns")
+		os.MkdirAll(filepath.Join(addons, "AZDAQ"), 0o755)
+		os.WriteFile(filepath.Join(addons, "AZDAQ", "AZDAQ.toc"), []byte("## Version: 0.4.2\n"), 0o644)
+		if err := installAddonZip(zipOf(t, files), addons); err == nil {
+			t.Errorf("%s: accepted", name)
+		}
+		if got := installedAddon(addons); got != "0.4.2" {
+			t.Errorf("%s: the installed addon changed to %q", name, got)
+		}
+		if entries, _ := os.ReadDir(filepath.Dir(addons)); len(entries) != 1 {
+			t.Errorf("%s: something was written outside AddOns: %v", name, entries)
+		}
+		if left, _ := filepath.Glob(filepath.Join(addons, "AZDAQ.azdaq-*")); len(left) != 0 {
+			t.Errorf("%s: temporary folders left behind", name)
+		}
 	}
 }

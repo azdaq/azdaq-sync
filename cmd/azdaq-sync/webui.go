@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"crypto/rand"
 	"crypto/subtle"
 	"embed"
@@ -72,6 +73,7 @@ func startWebUI(e *Engine, sh shell) (*webUI, error) {
 	mux.HandleFunc("POST /api/sync", u.auth(u.syncNow))
 	mux.HandleFunc("POST /api/settings", u.auth(u.settings))
 	mux.HandleFunc("POST /api/pick", u.auth(u.pick))
+	mux.HandleFunc("POST /api/addon/install", u.auth(u.installAddon))
 	mux.HandleFunc("POST /api/open", u.auth(u.open))
 	mux.HandleFunc("POST /api/quit", u.auth(u.quit))
 	u.srv = &http.Server{Handler: mux, ReadHeaderTimeout: 10 * time.Second}
@@ -174,6 +176,7 @@ func (u *webUI) state(w http.ResponseWriter, r *http.Request) {
 	v := u.e.State()
 	v.Autostart = u.sh.Autostart()
 	v.CanPick = u.sh.CanPick()
+	v.Addon = u.e.addonState()
 	writeJSON(w, http.StatusOK, v)
 }
 
@@ -289,6 +292,17 @@ func (u *webUI) settings(w http.ResponseWriter, r *http.Request) {
 	u.state(w, r)
 }
 
+// POST /api/addon/install: download the current addon and put it into the game's AddOns.
+func (u *webUI) installAddon(w http.ResponseWriter, r *http.Request) {
+	ctx, cancel := context.WithTimeout(r.Context(), 60*time.Second)
+	defer cancel()
+	if _, err := u.e.InstallAddon(ctx); err != nil {
+		fail(w, http.StatusBadGateway, err.Error())
+		return
+	}
+	u.state(w, r)
+}
+
 // open shows a page or folder with the system's default program. Only a fixed list of
 // targets: the window cannot make this program open arbitrary addresses.
 func (u *webUI) open(w http.ResponseWriter, r *http.Request) {
@@ -316,6 +330,8 @@ func (u *webUI) open(w http.ResponseWriter, r *http.Request) {
 		}
 	case "folder":
 		target = st.WTF
+	case "addons":
+		target = u.e.addonState().Folder
 	}
 	if target == "" {
 		fail(w, http.StatusBadRequest, "没有可以打开的内容")

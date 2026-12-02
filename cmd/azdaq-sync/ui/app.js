@@ -61,6 +61,7 @@ function render(st) {
   $("pauseBtn").textContent = st.paused ? "继续同步" : "暂停";
   $("pauseBtn").disabled = !st.loggedIn;
   renderAccount(st);
+  renderAddon(st);
 
   var nFiles = st.files ? st.files.length : 0;
   $("wtfNow").textContent = st.wtf ? st.wtf + (st.wtfSetting ? "" : "（自动找到）") + " · " + (nFiles ? nFiles + " 个存档文件" : "还没有存档，扫描后 /reload 一次")
@@ -75,6 +76,37 @@ function render(st) {
     return '<li><time>' + clock(l.t) + '</time><span class="' + esc(l.kind) + '">' + esc(l.text) + "</span></li>";
   }).join("") : '<li class="empty">还没有动态。</li>';
   $("ver").textContent = "版本 " + st.version;
+}
+
+/* ---------- the game addon: install / update ---------- */
+// newer reports whether version a ("0.4.2") is after b. Anything unreadable counts as older.
+function newer(a, b) {
+  var x = String(a).split("."), y = String(b).split(".");
+  for (var i = 0; i < Math.max(x.length, y.length); i++) {
+    var m = parseInt(x[i], 10) || 0, n = parseInt(y[i], 10) || 0;
+    if (m !== n) return m > n;
+  }
+  return false;
+}
+var addonKey = "", addonErr = "";
+function renderAddon(st) {
+  var a = st.addon || {}, card = $("addonCard");
+  card.hidden = !a.folder;
+  if (!a.folder) return;
+  var key = [a.installed, a.latest, addonErr].join("|");
+  if (key === addonKey) return;
+  addonKey = key;
+  var h;
+  if (!a.installed) {
+    h = '<div class="acct"><p>游戏里还没有艾斯达克插件。</p><button class="btn" data-addon="1">安装插件</button></div>';
+  } else if (a.latest && newer(a.latest, a.installed)) {
+    h = '<div class="acct"><p>插件 ' + esc(a.installed) + " → 有新版 <b>" + esc(a.latest) + '</b></p><button class="btn" data-addon="1">更新插件</button></div>';
+  } else {
+    h = '<div class="acct"><p class="who">插件 <b>' + esc(a.installed) + "</b>" + (a.latest ? " · 已是最新" : "") +
+      '</p><button class="link" data-addon="1">重新安装</button></div>';
+  }
+  if (addonErr) h += '<p class="err">' + esc(addonErr) + "</p>";
+  card.innerHTML = h;
 }
 
 var accountKey = "";
@@ -142,6 +174,15 @@ document.querySelector(".tabs").addEventListener("click", function (e) {
 document.addEventListener("click", function (e) {
   var o = e.target.closest("[data-open]");
   if (o) { call("POST", "/api/open", { target: o.dataset.open }).catch(function (err) { toast(err.message); }); return; }
+  var ad = e.target.closest("[data-addon]");
+  if (ad) {
+    ad.disabled = true; ad.textContent = "正在安装…"; addonErr = "";
+    call("POST", "/api/addon/install").then(function (st) {
+      addonKey = ""; render(st);
+      toast("插件 " + st.addon.installed + " 已装好，重启游戏后生效。");
+    }).catch(function (err) { addonErr = err.message; addonKey = ""; refresh(); });
+    return;
+  }
   var a = e.target.closest("[data-act]");
   if (!a) return;
   a.disabled = true;
