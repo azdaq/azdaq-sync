@@ -44,6 +44,12 @@ function toast(msg) {
 // 数据共享说明. Version 1 (config.go termsVersion): raise the number there when this
 // changes in substance, so everyone is asked again.
 var TERMS =
+  '<ul class="checks">' +
+  '<li><b>只读 3 个插件存档</b>，不碰游戏</li>' +
+  '<li><b>只传物价</b>和一个匿名代号，不传密码、角色名、卖家名</li>' +
+  '<li><b>数据公开免费</b>，随时可以暂停或退出</li>' +
+  '</ul>';
+var TERMS_FULL =
   '<p class="lead"><b>艾斯达克</b>（azdaq.cn）是玩家自发的免费物价观察站，致力于让艾泽拉斯的拍卖行物价公开透明：帮大家看清行情、合理定价，少花冤枉金币。</p>' +
   '<p><b>一、读取什么</b>：只读取你电脑上魔兽世界存档文件夹（WTF）里这 3 个插件的存档：<b>AZDAQ、Auctionator、DungeonsForever</b>。不读其他文件，不读游戏内存，不修改游戏。</p>' +
   '<p><b>二、上传什么</b>：拍卖行扫描结果，即物品的<b>价格、数量、名称和说明文字</b>，以及市场（服务器）、阵营、扫描时间；另有一个在本机加密的角色代号，用来区分不同扫描者，无法还原成角色名。</p>' +
@@ -53,7 +59,7 @@ var TERMS =
   '<p><b>六、提醒</b>：本程序是免费开源的非官方工具，与暴雪娱乐、网易无关联。第三方插件和工具的使用以游戏官方规则为准，请自行留意相关公告。</p>';
 
 var STATUS = {
-  "need-terms": { dot: "warn", title: "请先同意数据共享说明", msg: "看完下面的说明并同意后，才会开始上传。" },
+  "need-terms": { dot: "warn", title: "请先同意数据共享说明", msg: "同意后开始上传。" },
   "need-login": { dot: "warn", title: "还没有登录", msg: "登录后开始上传。" },
   "no-game": { dot: "bad", title: "没找到游戏文件夹", msg: "请到“设置”里选一下游戏的位置。" },
   "paused": { dot: "", title: "已暂停", msg: "不读取，不上传。" },
@@ -72,6 +78,7 @@ function render(st) {
   $("syncBtn").disabled = !st.loggedIn || st.paused || st.status === "uploading";
   $("pauseBtn").textContent = st.paused ? "继续同步" : "暂停";
   $("pauseBtn").disabled = !st.loggedIn;
+  $("statusCard").hidden = !st.termsOk;
   renderTerms(st);
   renderAccount(st);
   renderAddon(st);
@@ -83,7 +90,7 @@ function render(st) {
   $("wtfPick").hidden = !st.canPick;
   $("wtfPick").textContent = "选择 " + app + "…";
   $("autostartText").textContent = "开机自动启动（只在" + tray + "运行）";
-  $("trayNote").textContent = "关闭窗口后，程序将在" + tray + "继续运行";
+  $("trayNote").textContent = "关闭窗口后在" + tray + "继续运行";
   if (!wtfDirty && document.activeElement !== $("wtfInput")) $("wtfInput").value = st.wtfSetting || "";
   $("autostartRow").hidden = st.autostart === null;
   if (st.autostart !== null) $("autostart").checked = !!st.autostart;
@@ -166,7 +173,7 @@ function renderAccount(st) {
   } else if (st.loggedIn) {
     h = '<div class="acct"><p class="who"' + (st.name ? ' title="账号 ' + esc(st.username) + '"' : "") + '>' + (st.name ? "" : "账号 ") + '<b>' + esc(st.name || st.username || "（未知）") + '</b></p><button class="btn ghost" data-act="logout">退出登录</button></div>';
   } else {
-    h = '<div class="acct"><p>在浏览器里登录，本程序不接触密码。</p><button class="btn" data-act="login">登录</button></div>';
+    h = '<div class="acct"><p>在浏览器里登录</p><button class="btn" data-act="login">登录</button></div>';
   }
   $("account").innerHTML = h;
 }
@@ -253,11 +260,15 @@ $("termsBtn").addEventListener("click", function () {
     return signIn ? act(call("POST", "/api/login")) : toast("已同意，开始同步。");
   }).catch(function (e) { toast(e.message); b.disabled = false; });
 });
-$("termsToggle").addEventListener("click", function () {
-  var box = $("termsRead");
-  if (!box.innerHTML) box.innerHTML = TERMS;
+$("termsRead").innerHTML = TERMS;
+// "数据共享说明" opens the full text under the summary it sits next to.
+document.addEventListener("click", function (e) {
+  var b = e.target.closest("[data-terms]");
+  if (!b) return;
+  var box = $(b.getAttribute("data-terms"));
+  if (!box.innerHTML) box.innerHTML = TERMS_FULL;
   box.hidden = !box.hidden;
-  this.textContent = box.hidden ? "数据共享说明" : "收起说明";
+  b.textContent = box.hidden ? "完整条款" : "收起";
 });
 $("syncBtn").addEventListener("click", function () { call("POST", "/api/sync").then(function () { toast("正在重新读取存档文件…"); setTimeout(refresh, 600); }).catch(function (e) { toast(e.message); }); });
 $("pauseBtn").addEventListener("click", function () { act(call("POST", "/api/settings", { paused: !(last && last.paused) })); });

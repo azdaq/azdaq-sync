@@ -18,8 +18,8 @@ button{cursor:pointer}
 button:focus-visible,input:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
 code{font-family:var(--num);font-size:.92em;background:var(--panel-2);border:1px solid var(--line);border-radius:4px;padding:0 4px}
 html,body{overflow-x:hidden}
-.wrap{max-width:520px;margin:0 auto;padding:12px 14px 14px;display:flex;flex-direction:column;gap:10px}
-.page{display:flex;flex-direction:column;gap:10px}
+.wrap{max-width:520px;margin:0 auto;padding:10px 12px 12px;display:flex;flex-direction:column;gap:8px}
+.page{display:flex;flex-direction:column;gap:8px}
 
 .top{display:flex;align-items:center;gap:10px}
 .face{width:40px;height:40px;object-fit:contain;flex:none}
@@ -30,10 +30,10 @@ html,body{overflow-x:hidden}
 .tabs button{border:0;background:transparent;color:var(--muted);font-size:12.5px;padding:5px 10px;border-radius:6px;white-space:nowrap}
 .tabs button[aria-selected="true"]{background:var(--gold-soft);color:var(--fg);font-weight:600}
 
-.card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px 14px}
 .card.slim{padding:10px 14px}
 .notice{border-color:var(--gold);background:var(--gold-soft)}
-.card h3{margin:0 0 10px;font-size:13px;font-weight:600;color:var(--muted);letter-spacing:.04em}
+.card h3{margin:0 0 6px;font-size:13px;font-weight:600;color:var(--muted);letter-spacing:.04em}
 
 .status-row{display:flex;gap:12px;align-items:flex-start}
 .dot{width:12px;height:12px;border-radius:50%;margin-top:6px;flex:none;background:var(--idle);box-shadow:0 0 0 4px color-mix(in srgb,var(--idle) 18%,transparent)}
@@ -49,7 +49,7 @@ html,body{overflow-x:hidden}
 .facts{margin:10px 0 0;font-size:12.5px;color:var(--muted)}
 .facts b{color:var(--fg);font-family:var(--num)}
 .facts:empty{display:none}
-.acts{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;margin-top:12px}
+.acts{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;margin-top:10px}
 
 .btn{min-height:32px;padding:0 14px;border-radius:8px;border:1px solid var(--primary);background:var(--primary);color:var(--on-primary);font-weight:600;font-size:13px}
 .btn.ghost{background:transparent;color:var(--fg);border-color:var(--line);font-weight:500}
@@ -65,7 +65,7 @@ html,body{overflow-x:hidden}
   background:var(--panel-2);border:1px dashed var(--gold);border-radius:8px;user-select:all}
 .err{margin:10px 0 0;font-size:13px;color:var(--bad)}
 
-.checks{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px;font-size:13px}
+.checks{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:3px;font-size:13px}
 .checks li{position:relative;padding-left:24px;color:var(--muted)}
 .checks li b{color:var(--fg)}
 .checks li::before{content:"";position:absolute;left:2px;top:5px;width:12px;height:7px;border-left:2px solid var(--ok);border-bottom:2px solid var(--ok);transform:rotate(-45deg)}
@@ -92,15 +92,14 @@ html,body{overflow-x:hidden}
 .quit-row{display:flex;align-items:center;justify-content:space-between;gap:12px;font-size:12.5px;color:var(--muted)}
 
 .terms-card{border-color:var(--gold)}
-.terms{max-height:190px;overflow:auto;padding:10px 12px;background:var(--panel-2);border:1px solid var(--line);border-radius:8px;
-  font-size:12.5px;line-height:1.65;color:var(--muted)}
+.terms{font-size:12.5px;line-height:1.65;color:var(--muted)}
 .terms p{margin:0 0 6px}
 .terms p:last-child{margin-bottom:0}
 .terms b{color:var(--fg)}
 .terms .lead{color:var(--fg)}
-#termsRead{margin-top:12px;max-height:none}
-.agree{display:flex;gap:8px;align-items:flex-start;margin-top:10px;font-size:12.5px;cursor:pointer}
-.agree input{width:16px;height:16px;margin-top:2px;flex:none;accent-color:var(--gold)}
+.terms.full{margin-top:10px;padding:10px 12px;max-height:220px;overflow:auto;background:var(--panel-2);border:1px solid var(--line);border-radius:8px}
+.agree{display:flex;gap:6px;align-items:center;font-size:13px;cursor:pointer}
+.agree input{width:16px;height:16px;margin:0;flex:none;accent-color:var(--gold)}
 
 .log{list-style:none;margin:0;padding:0;max-height:92px;overflow:auto;font-size:12.5px;display:flex;flex-direction:column;gap:6px}
 .log li{display:grid;grid-template-columns:44px minmax(0,1fr);gap:8px}
