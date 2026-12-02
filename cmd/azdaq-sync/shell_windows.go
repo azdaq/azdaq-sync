@@ -70,7 +70,7 @@ func (s *winShell) ShowWindow() {
 	}
 	if b := appBrowser(); b != "" {
 		cmd := exec.Command(b, "--app="+s.url, "--user-data-dir="+filepath.Join(s.dir, "window"),
-			"--window-size=460,780", "--no-first-run", "--no-default-browser-check", "--disable-sync")
+			"--window-size=440,500", "--no-first-run", "--no-default-browser-check", "--disable-sync")
 		if cmd.Start() == nil {
 			go func() { _ = cmd.Wait() }()
 			return

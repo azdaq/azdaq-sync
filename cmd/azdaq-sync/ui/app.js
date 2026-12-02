@@ -42,10 +42,10 @@ function toast(msg) {
 }
 
 var STATUS = {
-  "need-login": { dot: "warn", title: "还没有登录", msg: "登录后才会开始上传。" },
-  "no-game": { dot: "bad", title: "没有找到游戏文件夹" },
-  "paused": { dot: "", title: "已暂停", msg: "暂停期间不读取、不上传任何数据。" },
-  "watching": { dot: "ok", title: "运行中，正在等游戏保存数据", msg: "在游戏里扫描拍卖行后 /reload 或下线，这里会自动上传。" },
+  "need-login": { dot: "warn", title: "还没有登录", msg: "登录后开始上传。" },
+  "no-game": { dot: "bad", title: "没找到游戏文件夹", msg: "请到“设置”里填游戏安装位置。" },
+  "paused": { dot: "", title: "已暂停", msg: "不读取，不上传。" },
+  "watching": { dot: "ok", title: "运行中", msg: "游戏里扫描后 /reload，这里自动上传。" },
   "uploading": { dot: "busy", title: "正在上传…" },
   "retrying": { dot: "warn", title: "上传失败，稍后自动重试" }
 };
@@ -55,18 +55,17 @@ function render(st) {
   var s = STATUS[st.status] || { dot: "", title: st.status };
   $("dot").className = "dot" + (s.dot ? " " + s.dot : "");
   $("statusTitle").textContent = s.title;
-  $("statusMsg").textContent = st.message || s.msg || "";
-  $("lastUpload").textContent = st.lastUpload ? ago(st.lastUpload) + " · " + st.lastResult : "—";
-  $("sumNew").textContent = st.totals.new;
+  $("statusMsg").textContent = (st.status === "no-game" ? "" : st.message) || s.msg || "";
+  $("facts").innerHTML = st.lastUpload ? "上次上传 " + esc(ago(st.lastUpload)) + " · 本次运行共 <b>" + st.totals.new + "</b> 次新扫描" : "";
   $("syncBtn").disabled = !st.loggedIn || st.paused || st.status === "uploading";
   $("pauseBtn").textContent = st.paused ? "继续同步" : "暂停";
   $("pauseBtn").disabled = !st.loggedIn;
   renderAccount(st);
 
-  $("wtfNow").textContent = st.wtf ? "正在使用：" + st.wtf + (st.wtfSetting ? "" : "（自动找到）") : "还没有找到。请填上游戏安装位置，例如 D:\\World of Warcraft";
+  var nFiles = st.files ? st.files.length : 0;
+  $("wtfNow").textContent = st.wtf ? st.wtf + (st.wtfSetting ? "" : "（自动找到）") + " · " + (nFiles ? nFiles + " 个存档文件" : "还没有存档，扫描后 /reload 一次")
+    : "没找到。例如 D:\\World of Warcraft";
   if (!wtfDirty && document.activeElement !== $("wtfInput")) $("wtfInput").value = st.wtfSetting || "";
-  $("wtfFiles").textContent = st.wtf ? (st.files && st.files.length ? "找到 " + st.files.length + " 个存档文件：" + st.files.join("、")
-    : "这个文件夹里还没有存档文件：在游戏里扫描拍卖行后 /reload 一次就会出现。") : "";
   $("autostartRow").hidden = st.autostart === null;
   if (st.autostart !== null) $("autostart").checked = !!st.autostart;
 
@@ -86,17 +85,13 @@ function renderAccount(st) {
   if (st.login) {
     h = st.login.error
       ? '<p class="err">' + esc(st.login.error) + '</p><div class="acts"><button class="btn" data-act="login">重新登录</button><button class="btn ghost" data-act="cancel">取消</button></div>'
-      : '<p>已经在浏览器里打开艾斯达克的确认页。请在那里登录，核对下面的验证码，然后点“授权”。</p>' +
+      : '<p>在打开的网页里核对验证码，点“授权”：</p>' +
         '<div class="code" aria-label="验证码">' + esc(st.login.code.slice(0, 4) + " " + st.login.code.slice(4)) + "</div>" +
-        '<div class="acts"><button class="btn ghost" data-open="login">重新打开确认页</button><button class="btn ghost" data-act="cancel">取消</button></div>' +
-        '<p class="note">本程序不会要你输入密码。验证码 10 分钟内有效。</p>';
+        '<div class="acts"><button class="btn ghost" data-open="login">重新打开网页</button><button class="btn ghost" data-act="cancel">取消</button></div>';
   } else if (st.loggedIn) {
-    h = '<div class="acct"><p class="who">已登录：<b>' + esc(st.username || "（未知账号）") + '</b></p><button class="btn ghost" data-act="logout">退出登录</button></div>' +
-      '<p class="note">上传的数据记在这个账号名下。想让这台电脑彻底失去上传权限，请到网站“上传数据”页删除上传口令。</p>';
+    h = '<div class="acct"><p class="who">账号 <b>' + esc(st.username || "（未知）") + '</b></p><button class="btn ghost" data-act="logout">退出登录</button></div>';
   } else {
-    h = '<div class="acct"><p>用艾斯达克账号登录后开始上传。没有账号可以在打开的网页里免费注册，只需要用户名和密码。</p>' +
-      '<button class="btn" data-act="login">登录</button></div>' +
-      '<p class="note">点“登录”会打开浏览器，在艾斯达克网站上完成；本程序不会看到你的密码。</p>';
+    h = '<div class="acct"><p>在浏览器里登录，本程序不接触密码。</p><button class="btn" data-act="login">登录</button></div>';
   }
   $("account").innerHTML = h;
 }
@@ -112,12 +107,12 @@ function refresh() {
 function act(promise) { return promise.then(function (st) { if (st) render(st); else return refresh(); }).catch(function (e) { toast(e.message); }); }
 
 /* ---------- preview ---------- */
-var FIELD_NOTES = "v 格式版本 · id 这次扫描的编号 · mk 市场 · fx 阵营 · t 扫描时间 · src 来源插件 · ob 角色代号（加密后）· it 物品（p 最低一口价、r 参考价、q 挂单数量、d 各价位的数量；价格单位是铜）· meta 物品名称、品质、分类和鼠标提示";
+var FIELD_NOTES = "mk 市场 · fx 阵营 · t 时间 · ob 角色代号（已加密）· it 物品：p 价格（铜）、q 数量 · meta 物品名称";
 function renderPreview(p) {
   var h = "";
   if (p.problems && p.problems.length) h += '<p class="err">' + p.problems.map(esc).join("<br>") + "</p>";
   if (!p.scans) {
-    h += "<p>现在没有可以上传的扫描。在游戏里扫描拍卖行，然后 /reload 一次，再回来看。</p>";
+    h += "<p>现在没有可上传的扫描。游戏里扫描后 /reload 一次再看。</p>";
   } else {
     h += "<h4>会上传 " + p.scans + " 次扫描（服务器已有的会自动跳过）</h4><table><thead><tr><th>市场</th><th>阵营</th><th class=\"n\">扫描</th><th class=\"n\">物品价格</th><th>时间范围</th></tr></thead><tbody>" +
       p.groups.map(function (g) {
@@ -125,13 +120,22 @@ function renderPreview(p) {
           "</td><td>" + dayTime(g.from) + (g.to !== g.from ? " → " + dayTime(g.to) : "") + "</td></tr>";
       }).join("") + "</tbody></table>";
     if (p.sample) {
-      h += "<h4>最新一次扫描的原始内容（共 " + p.sampleOf.toLocaleString("zh-CN") + " 种物品，这里只列前 3 种；鼠标提示文字略）</h4><pre>" +
+      h += "<h4>最新一次扫描的原始内容（共 " + p.sampleOf.toLocaleString("zh-CN") + " 种物品，只列 3 种）</h4><pre>" +
         esc(JSON.stringify(p.sample, null, 2)) + '</pre><p class="note">' + FIELD_NOTES + "</p>";
     }
   }
   if (p.files && p.files.length) h += "<h4>读取的文件</h4><ul>" + p.files.map(function (f) { return "<li><code>" + esc(f) + "</code></li>"; }).join("") + "</ul>";
   $("preview").innerHTML = h;
 }
+
+/* ---------- tabs ---------- */
+document.querySelector(".tabs").addEventListener("click", function (e) {
+  var b = e.target.closest("[data-tab]"); if (!b) return;
+  document.querySelectorAll(".tabs [data-tab]").forEach(function (t) {
+    var on = t === b; t.setAttribute("aria-selected", on ? "true" : "false");
+    $("page-" + t.dataset.tab).hidden = !on;
+  });
+});
 
 /* ---------- wiring ---------- */
 document.addEventListener("click", function (e) {
