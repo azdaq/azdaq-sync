@@ -302,6 +302,7 @@ type stateView struct {
 	LoggedIn   bool       `json:"loggedIn"`
 	TermsOK    bool       `json:"termsOk"` // the player agreed to the current 数据共享说明
 	Username   string     `json:"username"`
+	Name       string     `json:"name"` // game name from the character card ("" = none set)
 	Login      *loginView `json:"login"`
 	WTF        string     `json:"wtf"`        // folder in use ("" = not found)
 	WTFSetting string     `json:"wtfSetting"` // what the user typed ("" = automatic)
@@ -323,7 +324,7 @@ func (e *Engine) State() stateView {
 	v := stateView{
 		App: appName, Version: appVersion, Server: e.cfg.Server, SourceURL: sourceURL,
 		Status: e.status, Message: e.message,
-		LoggedIn: e.cfg.Token != "" && !e.rejected, Username: e.cfg.Username, TermsOK: e.cfg.Terms >= termsVersion,
+		LoggedIn: e.cfg.Token != "" && !e.rejected, Username: e.cfg.Username, Name: e.cfg.Name, TermsOK: e.cfg.Terms >= termsVersion,
 		WTF: e.wtf, WTFSetting: e.cfg.WTF, Paused: e.cfg.Paused,
 		LastResult: e.lastResult, Totals: e.sum,
 		Files: shortPaths(e.wtf, e.files), Log: append([]logLine(nil), e.log...),

@@ -155,8 +155,9 @@ func (e *Engine) pollLogin(ctx context.Context, p *pendingLogin, server, secret 
 		}
 		e.rejected = false
 		e.mu.Unlock()
-		_ = e.update(func(c *Config) { c.Token, c.Username = out.Token, out.Username })
+		_ = e.update(func(c *Config) { c.Token, c.Username, c.Name = out.Token, out.Username, "" })
 		e.logf("ok", "已登录账号 %s。", out.Username)
+		e.refreshWho(ctx)
 		return
 	}
 }
@@ -179,5 +180,53 @@ func (e *Engine) Logout() error {
 	e.client, e.clientKey = nil, ""
 	e.mu.Unlock()
 	e.logf("", "已退出登录，停止上传。")
-	return e.update(func(c *Config) { c.Token, c.Username = "", "" })
+	return e.update(func(c *Config) { c.Token, c.Username, c.Name = "", "", "" })
+}
+
+// refreshWho asks the server which account the saved token belongs to and what game name
+// its character card has, so the window can greet the player by that name. The name can
+// change on the website at any time, hence this runs now and then; failures are ignored
+// (a rejected token is noticed by the next upload).
+func (e *Engine) refreshWho(ctx context.Context) {
+	cfg := e.config()
+	if cfg.Token == "" {
+		return
+	}
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, strings.TrimRight(cfg.Server, "/")+"/api/upload/whoami", nil)
+	if err != nil {
+		return
+	}
+	req.Header.Set("X-Upload-Token", cfg.Token)
+	req.Header.Set("User-Agent", "azdaq-sync/"+appVersion)
+	resp, err := httpClient.Do(req)
+	if err != nil {
+		return
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		return // an older server (404) or a rejected token: keep what we have
+	}
+	var out struct {
+		Username string `json:"username"`
+		Name     string `json:"name"`
+	}
+	if json.NewDecoder(io.LimitReader(resp.Body, 1<<16)).Decode(&out) != nil || out.Username == "" {
+		return
+	}
+	if len([]rune(out.Name)) > 40 {
+		out.Name = ""
+	}
+	if out.Username == cfg.Username && out.Name == cfg.Name {
+		return
+	}
+	e.mu.Lock()
+	same := e.cfg.Token == cfg.Token // signed out or in again meanwhile: not ours to write
+	if same {
+		e.cfg.Username, e.cfg.Name = out.Username, out.Name
+	}
+	saved := e.cfg
+	e.mu.Unlock()
+	if same {
+		_ = saveConfig(e.dir, saved)
+	}
 }

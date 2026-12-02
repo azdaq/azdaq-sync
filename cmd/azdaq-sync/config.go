@@ -24,6 +24,7 @@ type Config struct {
 	Server   string `json:"server"`
 	Token    string `json:"token,omitempty"`    // upload token from the browser sign-in
 	Username string `json:"username,omitempty"` // shown in the window; the server knows the account from the token
+	Name     string `json:"name,omitempty"`     // game name from the character card; shown instead of Username when set
 	WTF      string `json:"wtf,omitempty"`      // game data folder; empty = find it automatically
 	// Salt is mixed into the hash that replaces character IDs. It is random per install,
 	// so the hash cannot be turned back into a character by trying every ID.

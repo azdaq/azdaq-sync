@@ -150,7 +150,7 @@ var accountKey = "";
 function renderAccount(st) {
   $("account").hidden = !st.termsOk && !st.loggedIn;   // the terms card has the sign-in button
   if ($("account").hidden) return;
-  var key = [st.loggedIn, st.username, st.login && st.login.code, st.login && st.login.error].join("|");
+  var key = [st.loggedIn, st.username, st.name, st.login && st.login.code, st.login && st.login.error].join("|");
   if (key === accountKey) return;   // do not rebuild buttons while the user is clicking them
   accountKey = key;
   var h;
@@ -161,7 +161,7 @@ function renderAccount(st) {
         '<div class="code" aria-label="验证码">' + esc(st.login.code.slice(0, 4) + " " + st.login.code.slice(4)) + "</div>" +
         '<div class="acts"><button class="btn ghost" data-open="login">重新打开网页</button><button class="btn ghost" data-act="cancel">取消</button></div>';
   } else if (st.loggedIn) {
-    h = '<div class="acct"><p class="who">账号 <b>' + esc(st.username || "（未知）") + '</b></p><button class="btn ghost" data-act="logout">退出登录</button></div>';
+    h = '<div class="acct"><p class="who"' + (st.name ? ' title="账号 ' + esc(st.username) + '"' : "") + '>' + (st.name ? "" : "账号 ") + '<b>' + esc(st.name || st.username || "（未知）") + '</b></p><button class="btn ghost" data-act="logout">退出登录</button></div>';
   } else {
     h = '<div class="acct"><p>在浏览器里登录，本程序不接触密码。</p><button class="btn" data-act="login">登录</button></div>';
   }

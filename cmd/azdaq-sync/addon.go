@@ -120,6 +120,7 @@ func (e *Engine) addonLoop(ctx context.Context) {
 	for {
 		_, _ = e.refreshAddon(ctx, false)
 		_, _ = e.refreshApp(ctx)
+		e.refreshWho(ctx)
 		select {
 		case <-ctx.Done():
 			return
