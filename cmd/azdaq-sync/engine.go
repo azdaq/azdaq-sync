@@ -14,6 +14,7 @@ import (
 	"github.com/azdaq/azdaq-sync/gamedir"
 	"github.com/azdaq/azdaq-sync/importer"
 	"github.com/azdaq/azdaq-sync/model"
+	"github.com/azdaq/azdaq-sync/release"
 	"github.com/azdaq/azdaq-sync/uploader"
 )
 
@@ -63,6 +64,7 @@ type Engine struct {
 	clientKey  string
 	addon      addonInfo // the addon version the website offers (see addon.go)
 	addonAt    time.Time
+	app        release.Info // the build of this program the website offers (selfupdate.go)
 
 	wake chan struct{} // config changed, sign-in finished, "sync now"
 }
@@ -303,6 +305,7 @@ type stateView struct {
 	Autostart  *bool      `json:"autostart"` // null = not available on this system
 	CanPick    bool       `json:"canPick"`   // a file dialog for Wow.exe is available
 	Addon      addonView  `json:"addon"`
+	Update     updateView `json:"update"`
 	LastUpload int64      `json:"lastUpload"`
 	LastResult string     `json:"lastResult"`
 	Totals     totals     `json:"totals"`

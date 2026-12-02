@@ -30,6 +30,7 @@ func main() {
 	if err != nil {
 		fatal("读不了设置：" + err.Error())
 	}
+	cleanupOldProgram() // the previous version, left behind by an update
 	if wakeRunningInstance(dir) {
 		return // the running copy shows its window
 	}

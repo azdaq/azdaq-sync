@@ -31,6 +31,7 @@ code{font-family:var(--num);font-size:.92em;background:var(--panel-2);border:1px
 
 .card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px}
 .card.slim{padding:10px 14px}
+.notice{border-color:var(--gold);background:var(--gold-soft)}
 .card h3{margin:0 0 10px;font-size:13px;font-weight:600;color:var(--muted);letter-spacing:.04em}
 
 .status-row{display:flex;gap:12px;align-items:flex-start}

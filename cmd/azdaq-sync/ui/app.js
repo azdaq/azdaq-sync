@@ -62,6 +62,7 @@ function render(st) {
   $("pauseBtn").disabled = !st.loggedIn;
   renderAccount(st);
   renderAddon(st);
+  renderUpdate(st);
 
   var nFiles = st.files ? st.files.length : 0;
   $("wtfNow").textContent = st.wtf ? st.wtf + (st.wtfSetting ? "" : "（自动找到）") + " · " + (nFiles ? nFiles + " 个存档文件" : "还没有存档，扫描后 /reload 一次")
@@ -75,7 +76,20 @@ function render(st) {
   $("log").innerHTML = log.length ? log.slice().reverse().map(function (l) {
     return '<li><time>' + clock(l.t) + '</time><span class="' + esc(l.kind) + '">' + esc(l.text) + "</span></li>";
   }).join("") : '<li class="empty">还没有动态。</li>';
-  $("ver").textContent = "版本 " + st.version;
+  $("ver").textContent = "版本 " + st.version + (st.update && st.update.latest && !st.update.available ? " · 已是最新" : "");
+}
+
+/* ---------- updating the program itself ---------- */
+var updateKey = "", updateErr = "", updating = false;
+function renderUpdate(st) {
+  var u = st.update || {}, card = $("updateCard");
+  card.hidden = !u.available && !updating;
+  if (card.hidden || updating) return;
+  var key = [u.latest, updateErr].join("|");
+  if (key === updateKey) return;
+  updateKey = key;
+  card.innerHTML = '<div class="acct"><p>同步程序有新版 <b>' + esc(u.latest) + "</b>（现在是 " + esc(u.current) + '）</p><button class="btn" data-update="1">更新程序</button></div>' +
+    (updateErr ? '<p class="err">' + esc(updateErr) + "</p>" : "");
 }
 
 /* ---------- the game addon: install / update ---------- */
@@ -174,6 +188,16 @@ document.querySelector(".tabs").addEventListener("click", function (e) {
 document.addEventListener("click", function (e) {
   var o = e.target.closest("[data-open]");
   if (o) { call("POST", "/api/open", { target: o.dataset.open }).catch(function (err) { toast(err.message); }); return; }
+  var up = e.target.closest("[data-update]");
+  if (up) {
+    updating = true; updateErr = "";
+    $("updateCard").innerHTML = "<p>正在下载并核对新版本，完成后程序会自动重启…</p>";
+    call("POST", "/api/update").then(function (r) {
+      $("updateCard").innerHTML = "<p>已更新到 " + esc(r.version) + "，新窗口马上打开，这个窗口可以关掉。</p>";
+      setTimeout(function () { window.close(); }, 2500);
+    }).catch(function (err) { updating = false; updateErr = err.message; updateKey = ""; refresh(); });
+    return;
+  }
   var ad = e.target.closest("[data-addon]");
   if (ad) {
     ad.disabled = true; ad.textContent = "正在安装…"; addonErr = "";

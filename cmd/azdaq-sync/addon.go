@@ -114,10 +114,12 @@ func (e *Engine) refreshAddon(ctx context.Context, force bool) (addonInfo, error
 	return fresh, nil
 }
 
-// addonLoop keeps the "latest version" reasonably fresh while the program runs.
+// addonLoop keeps the "latest version" of the addon and of the program itself reasonably
+// fresh while the program runs.
 func (e *Engine) addonLoop(ctx context.Context) {
 	for {
 		_, _ = e.refreshAddon(ctx, false)
+		_, _ = e.refreshApp(ctx)
 		select {
 		case <-ctx.Done():
 			return

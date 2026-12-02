@@ -4,6 +4,7 @@ import (
 	"archive/zip"
 	"bytes"
 	"context"
+	"crypto/ed25519"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
@@ -14,6 +15,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/azdaq/azdaq-sync/release"
 )
 
 type fakeShell struct{ opened []string }
@@ -24,6 +27,8 @@ func (f *fakeShell) Autostart() *bool              { return nil }
 func (f *fakeShell) SetAutostart(bool) error       { return nil }
 func (f *fakeShell) Quit()                         {}
 func (f *fakeShell) PickGameFile() (string, error) { return "", nil }
+func (f *fakeShell) CanSelfUpdate() bool           { return false }
+func (f *fakeShell) Restart() error                { return nil }
 func (f *fakeShell) CanPick() bool                 { return false }
 
 func TestConfigFirstRunAndReload(t *testing.T) {
@@ -249,4 +254,133 @@ func TestInstallAddonRefusesBadArchives(t *testing.T) {
 			t.Errorf("%s: temporary folders left behind", name)
 		}
 	}
+}
+
+func TestSelfUpdateDownload(t *testing.T) {
+	pub, key, _ := ed25519.GenerateKey(nil)
+	_, otherKey, _ := ed25519.GenerateKey(nil)
+	testReleaseKey = pub
+	defer func() { testReleaseKey = nil }()
+
+	var info release.Info
+	var served []byte
+	offer := func(version string, file []byte, signer ed25519.PrivateKey) {
+		sum := sha256.Sum256(file)
+		info = release.Info{Version: version, URL: "/download/azdaq-sync-" + version + ".exe", SHA256: hex.EncodeToString(sum[:]),
+			Size: int64(len(file)), Sig: release.Sign(signer, version, file)}
+		served = file
+	}
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch {
+		case r.URL.Path == "/api/sync-app" && info.Version == "":
+			http.NotFound(w, r)
+		case r.URL.Path == "/api/sync-app":
+			json.NewEncoder(w).Encode(info)
+		case r.URL.Path == info.URL:
+			w.Write(served)
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	defer srv.Close()
+	dir := t.TempDir()
+	cfg, _ := loadConfig(dir)
+	cfg.Server = srv.URL
+	e := newEngine(dir, cfg, nil)
+	ctx := context.Background()
+
+	// The site offers no build yet: nothing to do, and no update is announced.
+	if _, _, err := e.DownloadUpdate(ctx); err == nil {
+		t.Error("no build offered: there is nothing to install")
+	}
+	if st := e.updateState(true); st.Available || st.Latest != "" {
+		t.Errorf("state with no build: %+v", st)
+	}
+
+	next := []byte("the next version of the program")
+	offer("99.0.0", next, key)
+	got, data, err := e.DownloadUpdate(ctx)
+	if err != nil || got.Version != "99.0.0" || string(data) != string(next) {
+		t.Fatalf("a signed newer build: %v", err)
+	}
+	if st := e.updateState(true); !st.Available || st.Latest != "99.0.0" {
+		t.Errorf("state with a newer build: %+v", st)
+	}
+	if st := e.updateState(false); st.Available {
+		t.Error("no update is announced where the program cannot update itself")
+	}
+
+	offer(appVersion, next, key)
+	if _, _, err := e.DownloadUpdate(ctx); err == nil {
+		t.Error("the same version is not an update")
+	}
+	offer("0.0.1", next, key)
+	if _, _, err := e.DownloadUpdate(ctx); err == nil {
+		t.Error("an older version must be refused (no downgrade)")
+	}
+	offer("99.0.0", next, otherKey)
+	if _, _, err := e.DownloadUpdate(ctx); err == nil {
+		t.Error("a build signed by someone else must be refused")
+	}
+	offer("99.0.0", next, key)
+	served = []byte("something else entirely")
+	if _, _, err := e.DownloadUpdate(ctx); err == nil {
+		t.Error("a swapped download must be refused")
+	}
+	// A valid old build offered under a newer version number.
+	offer("0.0.1", next, key)
+	info.Version = "99.0.0"
+	if _, _, err := e.DownloadUpdate(ctx); err == nil {
+		t.Error("a relabelled old build must be refused")
+	}
+}
+
+func TestReplaceProgram(t *testing.T) {
+	dir := t.TempDir()
+	exe := filepath.Join(dir, "azdaq-sync.exe")
+	os.WriteFile(exe, []byte("old"), 0o755)
+	if err := replaceProgram(exe, []byte("new")); err != nil {
+		t.Fatal(err)
+	}
+	if b, _ := os.ReadFile(exe); string(b) != "new" {
+		t.Errorf("program after update: %q", b)
+	}
+	if b, _ := os.ReadFile(exe + ".old"); string(b) != "old" {
+		t.Errorf("the previous version is kept until the next start: %q", b)
+	}
+	// A second update cleans up the first one's leftovers.
+	if err := replaceProgram(exe, []byte("newer")); err != nil {
+		t.Fatal(err)
+	}
+	if b, _ := os.ReadFile(exe + ".old"); string(b) != "new" {
+		t.Errorf("leftover after a second update: %q", b)
+	}
+	// The program file is missing (cannot be moved aside): nothing half-written stays.
+	gone := filepath.Join(dir, "missing.exe")
+	if err := replaceProgram(gone, []byte("x")); err == nil {
+		t.Error("replacing a missing program must fail")
+	}
+	if exists(gone) || exists(gone+".new") {
+		t.Error("a failed update left files behind")
+	}
+}
+
+// With AZDAQ_E2E_SERVER set to a site that offers a newer, properly signed build, this
+// checks the whole download against the real built-in release key:
+//
+//	AZDAQ_E2E_SERVER=http://127.0.0.1:18081 go test ./cmd/azdaq-sync -run TestSelfUpdateAgainstSite -v
+func TestSelfUpdateAgainstSite(t *testing.T) {
+	server := os.Getenv("AZDAQ_E2E_SERVER")
+	if server == "" {
+		t.Skip("set AZDAQ_E2E_SERVER to run")
+	}
+	dir := t.TempDir()
+	cfg, _ := loadConfig(dir)
+	cfg.Server = server
+	e := newEngine(dir, cfg, nil)
+	info, data, err := e.DownloadUpdate(context.Background())
+	if err != nil {
+		t.Fatalf("update from %s: %v", server, err)
+	}
+	t.Logf("verified build %s, %d bytes, signed with the built-in release key", info.Version, len(data))
 }

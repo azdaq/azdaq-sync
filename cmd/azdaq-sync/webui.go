@@ -40,12 +40,17 @@ type shell interface {
 	// this system has one.
 	PickGameFile() (string, error)
 	CanPick() bool
+	// CanSelfUpdate says whether the program can replace itself here; Restart starts the
+	// (new) program file and ends this one.
+	CanSelfUpdate() bool
+	Restart() error
 }
 
 type webUI struct {
 	e    *Engine
 	sh   shell
 	key  string
+	dir  string // config folder (instance.json lives there)
 	host string // "127.0.0.1:<port>"
 	srv  *http.Server
 }
@@ -74,6 +79,7 @@ func startWebUI(e *Engine, sh shell) (*webUI, error) {
 	mux.HandleFunc("POST /api/settings", u.auth(u.settings))
 	mux.HandleFunc("POST /api/pick", u.auth(u.pick))
 	mux.HandleFunc("POST /api/addon/install", u.auth(u.installAddon))
+	mux.HandleFunc("POST /api/update", u.auth(u.selfUpdate))
 	mux.HandleFunc("POST /api/open", u.auth(u.open))
 	mux.HandleFunc("POST /api/quit", u.auth(u.quit))
 	u.srv = &http.Server{Handler: mux, ReadHeaderTimeout: 10 * time.Second}
@@ -177,6 +183,7 @@ func (u *webUI) state(w http.ResponseWriter, r *http.Request) {
 	v.Autostart = u.sh.Autostart()
 	v.CanPick = u.sh.CanPick()
 	v.Addon = u.e.addonState()
+	v.Update = u.e.updateState(u.sh.CanSelfUpdate())
 	writeJSON(w, http.StatusOK, v)
 }
 
@@ -303,6 +310,38 @@ func (u *webUI) installAddon(w http.ResponseWriter, r *http.Request) {
 	u.state(w, r)
 }
 
+// POST /api/update: download the newest build, check its signature, replace the program
+// file and restart.
+func (u *webUI) selfUpdate(w http.ResponseWriter, r *http.Request) {
+	if !u.sh.CanSelfUpdate() {
+		fail(w, http.StatusBadRequest, "这个系统上不能自动更新，请到艾斯达克网站重新下载。")
+		return
+	}
+	ctx, cancel := context.WithTimeout(r.Context(), 5*time.Minute)
+	defer cancel()
+	info, data, err := u.e.DownloadUpdate(ctx)
+	if err != nil {
+		fail(w, http.StatusBadGateway, err.Error())
+		return
+	}
+	exe, err := os.Executable()
+	if err == nil {
+		err = replaceProgram(exe, data)
+	}
+	if err != nil {
+		fail(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	u.e.logf("ok", "已更新到 %s，正在重启。", info.Version)
+	writeJSON(w, http.StatusOK, map[string]string{"version": info.Version})
+	go func() {
+		time.Sleep(400 * time.Millisecond) // let the answer reach the window
+		// The new program must not mistake this one for a running copy.
+		_ = os.Remove(filepath.Join(u.dir, "instance.json"))
+		_ = u.sh.Restart()
+	}()
+}
+
 // open shows a page or folder with the system's default program. Only a fixed list of
 // targets: the window cannot make this program open arbitrary addresses.
 func (u *webUI) open(w http.ResponseWriter, r *http.Request) {
@@ -384,6 +423,7 @@ func wakeRunningInstance(dir string) bool {
 }
 
 func (u *webUI) writeInstance(dir string) error {
+	u.dir = dir
 	b, _ := json.Marshal(instanceFile{Host: u.host, Key: u.key, PID: os.Getpid()})
 	return os.WriteFile(filepath.Join(dir, "instance.json"), b, 0o600)
 }

@@ -114,6 +114,23 @@ func (s *winShell) SetAutostart(on bool) error {
 
 func (s *winShell) Quit() { systray.Quit() }
 
+// CanSelfUpdate: Windows lets a running program file be renamed, which is all an update needs.
+func (s *winShell) CanSelfUpdate() bool { return releaseKey() != nil }
+
+// Restart starts the program file again (after an update it is the new version) and ends
+// this copy. The new copy opens its window so the player sees the update happened.
+func (s *winShell) Restart() error {
+	exe, err := os.Executable()
+	if err != nil {
+		return err
+	}
+	if err := exec.Command(exe).Start(); err != nil {
+		return err
+	}
+	systray.Quit()
+	return nil
+}
+
 var statusText = map[string]string{
 	statusNeedLogin: "还没有登录",
 	statusNoGame:    "没有找到游戏文件夹",
