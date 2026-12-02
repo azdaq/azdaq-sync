@@ -39,9 +39,11 @@ func (s *plainShell) ShowWindow() {
 		_ = s.OpenURL(s.url)
 	}
 }
-func (s *plainShell) Autostart() *bool           { return nil }
-func (s *plainShell) SetAutostart(on bool) error { return nil }
-func (s *plainShell) Quit()                      { s.cancel() }
+func (s *plainShell) Autostart() *bool              { return nil }
+func (s *plainShell) SetAutostart(on bool) error    { return nil }
+func (s *plainShell) Quit()                         { s.cancel() }
+func (s *plainShell) PickGameFile() (string, error) { return "", nil }
+func (s *plainShell) CanPick() bool                 { return false }
 
 func (s *plainShell) Run(ctx context.Context, e *Engine, url string, show bool) {
 	s.url = url

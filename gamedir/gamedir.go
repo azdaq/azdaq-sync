@@ -18,6 +18,7 @@ func Find() string {
 			roots = append(roots, filepath.Join(home, "Applications", "World of Warcraft"))
 		}
 	case "windows":
+		roots = append(roots, registryRoots()...) // where the launcher says the game is
 		for _, pf := range []string{os.Getenv("ProgramFiles(x86)"), os.Getenv("ProgramFiles")} {
 			if pf != "" {
 				roots = append(roots, filepath.Join(pf, "World of Warcraft"))
@@ -47,6 +48,27 @@ func Find() string {
 			if p := filepath.Join(r, flavor, "WTF"); IsDir(p) {
 				return p
 			}
+		}
+	}
+	return ""
+}
+
+// FromPath turns something the player pointed at into the WTF folder: the game program
+// (Wow.exe), the game folder, a flavor folder (_forever_) or the WTF folder itself.
+// It returns "" when no WTF folder is there.
+func FromPath(p string) string {
+	if info, err := os.Stat(p); err == nil && !info.IsDir() {
+		p = filepath.Dir(p)
+	}
+	if !IsDir(p) {
+		return ""
+	}
+	if filepath.Base(p) == "WTF" {
+		return p
+	}
+	for _, sub := range []string{"WTF", filepath.Join("_forever_", "WTF"), filepath.Join("_classic_era_", "WTF"), filepath.Join("_classic_", "WTF")} {
+		if d := filepath.Join(p, sub); IsDir(d) {
+			return d
 		}
 	}
 	return ""

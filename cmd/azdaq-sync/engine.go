@@ -135,7 +135,7 @@ func (e *Engine) Run(ctx context.Context) {
 				e.mu.Lock()
 				e.wtf, e.files = "", nil
 				e.mu.Unlock()
-				e.setStatus(statusNoGame, "没有找到游戏的 WTF 文件夹。请在下面的“游戏数据文件夹”里填上它的位置。")
+				e.setStatus(statusNoGame, "")
 				e.wait(ctx, 30*time.Second) // the game may be installed later
 				continue
 			}
@@ -299,6 +299,7 @@ type stateView struct {
 	Files      []string   `json:"files"`
 	Paused     bool       `json:"paused"`
 	Autostart  *bool      `json:"autostart"` // null = not available on this system
+	CanPick    bool       `json:"canPick"`   // a file dialog for Wow.exe is available
 	LastUpload int64      `json:"lastUpload"`
 	LastResult string     `json:"lastResult"`
 	Totals     totals     `json:"totals"`

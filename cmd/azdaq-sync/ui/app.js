@@ -43,7 +43,7 @@ function toast(msg) {
 
 var STATUS = {
   "need-login": { dot: "warn", title: "还没有登录", msg: "登录后开始上传。" },
-  "no-game": { dot: "bad", title: "没找到游戏文件夹", msg: "请到“设置”里填游戏安装位置。" },
+  "no-game": { dot: "bad", title: "没找到游戏文件夹", msg: "请到“设置”里选一下游戏的 Wow.exe。" },
   "paused": { dot: "", title: "已暂停", msg: "不读取，不上传。" },
   "watching": { dot: "ok", title: "运行中", msg: "游戏里扫描后 /reload，这里自动上传。" },
   "uploading": { dot: "busy", title: "正在上传…" },
@@ -64,7 +64,8 @@ function render(st) {
 
   var nFiles = st.files ? st.files.length : 0;
   $("wtfNow").textContent = st.wtf ? st.wtf + (st.wtfSetting ? "" : "（自动找到）") + " · " + (nFiles ? nFiles + " 个存档文件" : "还没有存档，扫描后 /reload 一次")
-    : "没找到。例如 D:\\World of Warcraft";
+    : (st.canPick ? "没找到。点“选择 Wow.exe…”，指到游戏安装文件夹里的 Wow.exe。" : "没找到。请填游戏安装位置。");
+  $("wtfPick").hidden = !st.canPick;
   if (!wtfDirty && document.activeElement !== $("wtfInput")) $("wtfInput").value = st.wtfSetting || "";
   $("autostartRow").hidden = st.autostart === null;
   if (st.autostart !== null) $("autostart").checked = !!st.autostart;
@@ -159,6 +160,12 @@ function saveWTF() {
     .catch(function (e) { $("settingsErr").textContent = e.message; $("settingsErr").hidden = false; });
 }
 $("wtfSave").addEventListener("click", saveWTF);
+$("wtfPick").addEventListener("click", function () {
+  var b = $("wtfPick"); b.disabled = true; $("settingsErr").hidden = true;
+  call("POST", "/api/pick").then(function (st) { wtfDirty = false; render(st); })
+    .catch(function (e) { $("settingsErr").textContent = e.message; $("settingsErr").hidden = false; })
+    .then(function () { b.disabled = false; });
+});
 $("wtfInput").addEventListener("keydown", function (e) { if (e.key === "Enter") saveWTF(); });
 $("autostart").addEventListener("change", function () { act(call("POST", "/api/settings", { autostart: $("autostart").checked })); });
 $("previewBtn").addEventListener("click", function () {

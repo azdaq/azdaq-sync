@@ -12,11 +12,13 @@ import (
 
 type fakeShell struct{ opened []string }
 
-func (f *fakeShell) OpenURL(u string) error  { f.opened = append(f.opened, u); return nil }
-func (f *fakeShell) ShowWindow()             {}
-func (f *fakeShell) Autostart() *bool        { return nil }
-func (f *fakeShell) SetAutostart(bool) error { return nil }
-func (f *fakeShell) Quit()                   {}
+func (f *fakeShell) OpenURL(u string) error        { f.opened = append(f.opened, u); return nil }
+func (f *fakeShell) ShowWindow()                   {}
+func (f *fakeShell) Autostart() *bool              { return nil }
+func (f *fakeShell) SetAutostart(bool) error       { return nil }
+func (f *fakeShell) Quit()                         {}
+func (f *fakeShell) PickGameFile() (string, error) { return "", nil }
+func (f *fakeShell) CanPick() bool                 { return false }
 
 func TestConfigFirstRunAndReload(t *testing.T) {
 	dir := t.TempDir()
@@ -118,7 +120,16 @@ func TestResolveWTF(t *testing.T) {
 	root := t.TempDir()
 	wtf := filepath.Join(root, "_forever_", "WTF")
 	os.MkdirAll(wtf, 0o755)
-	for in, want := range map[string]string{"": "", root: wtf, `"` + root + `"`: wtf, wtf: wtf} {
+	exe := filepath.Join(root, "_forever_", "Wow.exe")
+	os.WriteFile(exe, nil, 0o644)
+	acct := filepath.Join(wtf, "Account", "ME")
+	os.MkdirAll(acct, 0o755)
+	stray := filepath.Join(t.TempDir(), "notes.txt")
+	os.WriteFile(stray, nil, 0o644)
+	if _, err := resolveWTF(stray); err == nil {
+		t.Error("a file outside the game must be refused")
+	}
+	for in, want := range map[string]string{"": "", root: wtf, `"` + root + `"`: wtf, wtf: wtf, exe: wtf, acct: acct} {
 		if got, err := resolveWTF(in); err != nil || got != want {
 			t.Errorf("resolveWTF(%q) = %q, %v; want %q", in, got, err, want)
 		}

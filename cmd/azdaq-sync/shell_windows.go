@@ -5,11 +5,14 @@ package main
 import (
 	"context"
 	_ "embed"
+	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"syscall"
 	"time"
+	"unicode/utf16"
 	"unsafe"
 
 	"fyne.io/systray"
@@ -184,4 +187,75 @@ func showFatal(msg string) {
 	t, _ := syscall.UTF16PtrFromString(appName)
 	m, _ := syscall.UTF16PtrFromString(msg)
 	windows.NewLazySystemDLL("user32.dll").NewProc("MessageBoxW").Call(0, uintptr(unsafe.Pointer(m)), uintptr(unsafe.Pointer(t)), 0x10)
+}
+
+/* ---------- "choose Wow.exe" dialog ---------- */
+
+// openFileName is the Win32 OPENFILENAMEW structure.
+type openFileName struct {
+	structSize    uint32
+	owner         uintptr
+	instance      uintptr
+	filter        *uint16
+	customFilter  *uint16
+	maxCustFilter uint32
+	filterIndex   uint32
+	file          *uint16
+	maxFile       uint32
+	fileTitle     *uint16
+	maxFileTitle  uint32
+	initialDir    *uint16
+	title         *uint16
+	flags         uint32
+	fileOffset    uint16
+	fileExtension uint16
+	defExt        *uint16
+	custData      uintptr
+	hook          uintptr
+	templateName  *uint16
+	reserved1     unsafe.Pointer
+	reserved2     uint32
+	flagsEx       uint32
+}
+
+func (s *winShell) CanPick() bool { return true }
+
+// PickGameFile shows the standard "Open" dialog, filtered to Wow*.exe. It returns "" when
+// the user cancels.
+func (s *winShell) PickGameFile() (string, error) {
+	type result struct {
+		path string
+		err  error
+	}
+	done := make(chan result, 1)
+	go func() {
+		runtime.LockOSThread() // the dialog runs its own message loop on this thread
+		defer runtime.UnlockOSThread()
+		// "label\0pattern\0label\0pattern\0\0"
+		filter := utf16.Encode([]rune("魔兽世界程序 (Wow*.exe)\x00Wow*.exe\x00所有程序 (*.exe)\x00*.exe\x00\x00"))
+		title, _ := syscall.UTF16PtrFromString("选择游戏安装文件夹里的 Wow.exe")
+		buf := make([]uint16, 1024)
+		user32 := windows.NewLazySystemDLL("user32.dll")
+		owner, _, _ := user32.NewProc("GetForegroundWindow").Call() // our window: keeps the dialog on top of it
+		ofn := openFileName{
+			owner: owner, filter: &filter[0], file: &buf[0], maxFile: uint32(len(buf)), title: title,
+			// OFN_EXPLORER | OFN_FILEMUSTEXIST | OFN_PATHMUSTEXIST | OFN_NOCHANGEDIR | OFN_HIDEREADONLY
+			flags: 0x00080000 | 0x00001000 | 0x00000800 | 0x00000008 | 0x00000004,
+		}
+		ofn.structSize = uint32(unsafe.Sizeof(ofn))
+		comdlg := windows.NewLazySystemDLL("comdlg32.dll")
+		ok, _, _ := comdlg.NewProc("GetOpenFileNameW").Call(uintptr(unsafe.Pointer(&ofn)))
+		if ok == 0 {
+			code, _, _ := comdlg.NewProc("CommDlgExtendedError").Call()
+			if code != 0 {
+				done <- result{err: fmt.Errorf("系统对话框出错（代码 %#x）", code)}
+				return
+			}
+			done <- result{} // cancelled
+			return
+		}
+		done <- result{path: syscall.UTF16ToString(buf)}
+	}()
+	r := <-done
+	return r.path, r.err
 }

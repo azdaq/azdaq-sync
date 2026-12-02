@@ -35,6 +35,10 @@ type shell interface {
 	Autostart() *bool // nil = not supported here
 	SetAutostart(on bool) error
 	Quit()
+	// PickGameFile shows a file dialog for Wow.exe: "" = cancelled. CanPick says whether
+	// this system has one.
+	PickGameFile() (string, error)
+	CanPick() bool
 }
 
 type webUI struct {
@@ -67,6 +71,7 @@ func startWebUI(e *Engine, sh shell) (*webUI, error) {
 	mux.HandleFunc("POST /api/logout", u.auth(u.logout))
 	mux.HandleFunc("POST /api/sync", u.auth(u.syncNow))
 	mux.HandleFunc("POST /api/settings", u.auth(u.settings))
+	mux.HandleFunc("POST /api/pick", u.auth(u.pick))
 	mux.HandleFunc("POST /api/open", u.auth(u.open))
 	mux.HandleFunc("POST /api/quit", u.auth(u.quit))
 	u.srv = &http.Server{Handler: mux, ReadHeaderTimeout: 10 * time.Second}
@@ -168,6 +173,7 @@ func (u *webUI) show(w http.ResponseWriter, r *http.Request) {
 func (u *webUI) state(w http.ResponseWriter, r *http.Request) {
 	v := u.e.State()
 	v.Autostart = u.sh.Autostart()
+	v.CanPick = u.sh.CanPick()
 	writeJSON(w, http.StatusOK, v)
 }
 
@@ -201,22 +207,46 @@ func (u *webUI) syncNow(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNoContent)
 }
 
-// resolveWTF accepts the WTF folder itself, the game folder above it, an account folder or
-// a SavedVariables folder, and returns the folder to watch.
+// resolveWTF accepts the game program (Wow.exe), the game folder or the WTF folder, and
+// returns the folder to watch. An account or SavedVariables folder is taken as it is.
 func resolveWTF(p string) (string, error) {
 	p = strings.Trim(strings.TrimSpace(p), `"`)
 	if p == "" {
 		return "", nil
 	}
-	if !gamedir.IsDir(p) {
-		return "", errors.New("这个文件夹不存在：" + p)
+	if d := gamedir.FromPath(p); d != "" {
+		return d, nil
 	}
-	for _, sub := range []string{filepath.Join("_forever_", "WTF"), "WTF"} {
-		if d := filepath.Join(p, sub); gamedir.IsDir(d) {
-			return d, nil
-		}
+	if gamedir.IsDir(p) && (filepath.Base(p) == "SavedVariables" || filepath.Base(filepath.Dir(p)) == "Account") {
+		return p, nil
 	}
-	return p, nil
+	if _, err := os.Stat(p); err != nil {
+		return "", errors.New("这个位置不存在：" + p)
+	}
+	return "", errors.New("这里没有找到游戏的 WTF 文件夹。请选游戏安装文件夹里的 Wow.exe。")
+}
+
+// POST /api/pick: the system's file dialog, to point at Wow.exe.
+func (u *webUI) pick(w http.ResponseWriter, r *http.Request) {
+	p, err := u.sh.PickGameFile()
+	if err != nil {
+		fail(w, http.StatusInternalServerError, "打不开选择窗口："+err.Error())
+		return
+	}
+	if p == "" { // cancelled
+		u.state(w, r)
+		return
+	}
+	wtf, err := resolveWTF(p)
+	if err != nil {
+		fail(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	if err := u.e.update(func(c *Config) { c.WTF = wtf }); err != nil {
+		fail(w, http.StatusInternalServerError, "保存设置失败："+err.Error())
+		return
+	}
+	u.state(w, r)
 }
 
 func (u *webUI) settings(w http.ResponseWriter, r *http.Request) {
