@@ -310,6 +310,8 @@ type stateView struct {
 	Paused     bool       `json:"paused"`
 	Autostart  *bool      `json:"autostart"` // null = not available on this system
 	CanPick    bool       `json:"canPick"`   // a file dialog for Wow.exe is available
+	GameApp    string     `json:"gameApp"`   // "Wow.exe", or what it is called on this system
+	Tray       string     `json:"tray"`      // "系统托盘", or the menu bar
 	Addon      addonView  `json:"addon"`
 	Update     updateView `json:"update"`
 	LastUpload int64      `json:"lastUpload"`

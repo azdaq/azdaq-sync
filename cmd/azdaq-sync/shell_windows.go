@@ -23,7 +23,7 @@ import (
 )
 
 //go:embed ui/icon.ico
-var trayIcon []byte
+var trayIconData []byte
 
 const (
 	runKey   = `Software\Microsoft\Windows\CurrentVersion\Run`
@@ -135,72 +135,13 @@ func (s *winShell) Restart() error {
 	return nil
 }
 
-var statusText = map[string]string{
-	statusNeedTerms: "需要先同意数据共享说明",
-	statusNeedLogin: "还没有登录",
-	statusNoGame:    "没有找到游戏文件夹",
-	statusPaused:    "已暂停",
-	statusWatching:  "正在等待游戏保存数据",
-	statusUploading: "正在上传",
-	statusRetrying:  "上传失败，稍后重试",
-}
-
 // Run shows the tray icon and blocks until 退出 is chosen.
 func (s *winShell) Run(ctx context.Context, e *Engine, url string, show bool) {
 	s.url = url
-	systray.Run(func() {
-		systray.SetIcon(trayIcon)
+	runTray(ctx, e, s, show, func() {
+		systray.SetIcon(trayIconData)
 		systray.SetTitle(appName)
-		systray.SetTooltip(appName)
 		systray.SetOnTapped(s.ShowWindow) // left click on the icon
-		mStatus := systray.AddMenuItem(appName, "")
-		mStatus.Disable()
-		systray.AddSeparator()
-		mOpen := systray.AddMenuItem("打开窗口", "")
-		mSync := systray.AddMenuItem("立即同步", "")
-		mPause := systray.AddMenuItem("暂停同步", "")
-		mSite := systray.AddMenuItem("打开艾斯达克网站", "")
-		systray.AddSeparator()
-		mQuit := systray.AddMenuItem("退出", "")
-		if show {
-			s.ShowWindow()
-		}
-		go func() {
-			tick := time.NewTicker(2 * time.Second)
-			defer tick.Stop()
-			last := ""
-			for {
-				st := e.State()
-				if line := statusText[st.Status]; line != last {
-					last = line
-					mStatus.SetTitle(line)
-					systray.SetTooltip(appName + "：" + line)
-				}
-				if st.Paused {
-					mPause.SetTitle("继续同步")
-				} else {
-					mPause.SetTitle("暂停同步")
-				}
-				select {
-				case <-ctx.Done():
-					systray.Quit()
-					return
-				case <-tick.C:
-				case <-mOpen.ClickedCh:
-					s.ShowWindow()
-				case <-mSync.ClickedCh:
-					e.kick()
-				case <-mPause.ClickedCh:
-					paused := !e.config().Paused
-					_ = e.update(func(c *Config) { c.Paused = paused })
-				case <-mSite.ClickedCh:
-					_ = s.OpenURL(e.config().Server + "/")
-				case <-mQuit.ClickedCh:
-					systray.Quit()
-					return
-				}
-			}
-		}()
 	}, func() { s.cancel() })
 }
 
@@ -212,9 +153,6 @@ func showFatal(msg string) {
 }
 
 /* ---------- a window of fixed size ---------- */
-
-// The window's outer size in DIPs (ui/app.js keeps the same numbers).
-const windowW, windowH = 440, 600
 
 // lockWindowSize takes the resizable border and the maximize button off our window, so
 // it keeps the size the page was designed for. The browser creates the window a moment

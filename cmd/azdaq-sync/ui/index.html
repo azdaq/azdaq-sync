@@ -85,7 +85,7 @@
       <p class="err" id="settingsErr" hidden></p>
       <label class="switch" id="autostartRow" hidden>
         <input type="checkbox" id="autostart">
-        <span>开机自动启动（只在托盘运行）</span>
+        <span id="autostartText">开机自动启动（只在托盘运行）</span>
       </label>
     </section>
     <section class="card slim quit-row">
@@ -96,7 +96,7 @@
 
   <footer class="foot">
     <p class="about"><span id="ver"></span><button class="link" data-open="site">艾斯达克网站</button><button class="link" data-open="source">开源代码</button></p>
-    <p>关闭窗口后，程序将在系统托盘继续运行</p>
+    <p id="trayNote">关闭窗口后，程序将在系统托盘继续运行</p>
     <p>免费开源 · 非官方工具，与暴雪娱乐、网易无关联</p>
   </footer>
 </main>

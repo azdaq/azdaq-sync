@@ -105,7 +105,7 @@ func (u *webUI) page(files http.Handler) http.HandlerFunc {
 		}
 		if k := r.URL.Query().Get("k"); k != "" && r.URL.Path == "/" {
 			if !u.keyOK(k) {
-				http.Error(w, "请从托盘图标重新打开艾斯达克同步。", http.StatusForbidden)
+				http.Error(w, "请从"+trayIcon+"重新打开艾斯达克同步。", http.StatusForbidden)
 				return
 			}
 			http.SetCookie(w, &http.Cookie{Name: uiCookie, Value: u.key, Path: "/", HttpOnly: true, SameSite: http.SameSiteStrictMode})
@@ -127,7 +127,7 @@ func (u *webUI) auth(h http.HandlerFunc) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		c, err := r.Cookie(uiCookie)
 		if r.Host != u.host || err != nil || !u.keyOK(c.Value) {
-			writeJSON(w, http.StatusForbidden, map[string]string{"error": "请从托盘图标重新打开艾斯达克同步。"})
+			writeJSON(w, http.StatusForbidden, map[string]string{"error": "请从" + trayIcon + "重新打开艾斯达克同步。"})
 			return
 		}
 		if r.Method != http.MethodGet {
@@ -183,6 +183,7 @@ func (u *webUI) state(w http.ResponseWriter, r *http.Request) {
 	v := u.e.State()
 	v.Autostart = u.sh.Autostart()
 	v.CanPick = u.sh.CanPick()
+	v.GameApp, v.Tray = gameApp, trayName
 	v.Addon = u.e.addonState()
 	v.Update = u.e.updateState(u.sh.CanSelfUpdate())
 	writeJSON(w, http.StatusOK, v)
@@ -242,7 +243,7 @@ func resolveWTF(p string) (string, error) {
 	if _, err := os.Stat(p); err != nil {
 		return "", errors.New("这个位置不存在：" + p)
 	}
-	return "", errors.New("这里没有找到游戏的 WTF 文件夹。请选游戏安装文件夹里的 Wow.exe。")
+	return "", errors.New("这里没有找到游戏的 WTF 文件夹。请选游戏安装文件夹里的 " + gameApp + "。")
 }
 
 // POST /api/pick: the system's file dialog, to point at Wow.exe.

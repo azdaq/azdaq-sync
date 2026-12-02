@@ -1,4 +1,4 @@
-//go:build !windows
+//go:build !windows && !darwin
 
 package main
 
@@ -8,13 +8,11 @@ import (
 	"os"
 	"os/exec"
 	"os/signal"
-	"runtime"
 	"syscall"
 )
 
-// On macOS and Linux there is no tray yet: the window opens in the default browser and
-// the program runs until Ctrl-C. (Used for development; players on a Mac can use
-// azdaq-import -watch.)
+// On Linux there is no tray yet: the window opens in the default browser and the
+// program runs until Ctrl-C. (Used for development.)
 type plainShell struct {
 	url    string
 	cancel context.CancelFunc
@@ -27,11 +25,7 @@ func (s *plainShell) OpenURL(u string) error {
 		fmt.Println("open:", u)
 		return nil
 	}
-	name := "xdg-open"
-	if runtime.GOOS == "darwin" {
-		name = "open"
-	}
-	return exec.Command(name, u).Start()
+	return exec.Command("xdg-open", u).Start()
 }
 
 func (s *plainShell) ShowWindow() {

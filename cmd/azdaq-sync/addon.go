@@ -145,7 +145,7 @@ func (e *Engine) addonState() addonView {
 func (e *Engine) InstallAddon(ctx context.Context) (string, error) {
 	st := e.addonState()
 	if st.Folder == "" {
-		return "", errors.New("还不知道游戏装在哪里。请先在“设置”里选一下游戏的 Wow.exe。")
+		return "", errors.New("还不知道游戏装在哪里。请先在“设置”里选一下游戏的 " + gameApp + "。")
 	}
 	info, err := e.refreshAddon(ctx, true)
 	if err != nil {

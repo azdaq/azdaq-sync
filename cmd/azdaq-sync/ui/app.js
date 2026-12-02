@@ -55,7 +55,7 @@ var TERMS =
 var STATUS = {
   "need-terms": { dot: "warn", title: "请先同意数据共享说明", msg: "看完下面的说明并同意后，才会开始上传。" },
   "need-login": { dot: "warn", title: "还没有登录", msg: "登录后开始上传。" },
-  "no-game": { dot: "bad", title: "没找到游戏文件夹", msg: "请到“设置”里选一下游戏的 Wow.exe。" },
+  "no-game": { dot: "bad", title: "没找到游戏文件夹", msg: "请到“设置”里选一下游戏的位置。" },
   "paused": { dot: "", title: "已暂停", msg: "不读取，不上传。" },
   "watching": { dot: "ok", title: "运行中", msg: "游戏里扫描后 /reload，这里自动上传。" },
   "uploading": { dot: "busy", title: "正在上传…" },
@@ -77,10 +77,13 @@ function render(st) {
   renderAddon(st);
   renderUpdate(st);
 
-  var nFiles = st.files ? st.files.length : 0;
+  var nFiles = st.files ? st.files.length : 0, app = st.gameApp || "Wow.exe", tray = st.tray || "系统托盘";
   $("wtfNow").textContent = st.wtf ? st.wtf + (st.wtfSetting ? "" : "（自动找到）") + " · " + (nFiles ? nFiles + " 个存档文件" : "还没有存档，扫描后 /reload 一次")
-    : (st.canPick ? "没找到。点“选择 Wow.exe…”，指到游戏安装文件夹里的 Wow.exe。" : "没找到。请填游戏安装位置。");
+    : (st.canPick ? "没找到。点“选择 " + app + "…”，指到游戏安装文件夹里的 " + app + "。" : "没找到。请填游戏安装位置。");
   $("wtfPick").hidden = !st.canPick;
+  $("wtfPick").textContent = "选择 " + app + "…";
+  $("autostartText").textContent = "开机自动启动（只在" + tray + "运行）";
+  $("trayNote").textContent = "关闭窗口后，程序将在" + tray + "继续运行";
   if (!wtfDirty && document.activeElement !== $("wtfInput")) $("wtfInput").value = st.wtfSetting || "";
   $("autostartRow").hidden = st.autostart === null;
   if (st.autostart !== null) $("autostart").checked = !!st.autostart;
