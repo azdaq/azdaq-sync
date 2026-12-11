@@ -18,6 +18,7 @@ import (
 	"time"
 
 	"github.com/azdaq/azdaq-sync/release"
+	"github.com/azdaq/azdaq-sync/savedvars"
 )
 
 type fakeShell struct{ opened []string }
@@ -427,4 +428,141 @@ func waitFor(t *testing.T, ok func() bool) {
 		time.Sleep(20 * time.Millisecond)
 	}
 	t.Fatal("timed out")
+}
+
+// The website's price history is written into the addon's Data.lua: only for the markets
+// the player is in, only well-formed lines, and only into an addon that has the file.
+func TestPricesIntoAddon(t *testing.T) {
+	game := t.TempDir()
+	wtf := filepath.Join(game, "_forever_", "WTF")
+	saved := filepath.Join(wtf, "Account", "ME", "SavedVariables")
+	addon := filepath.Join(addonsDir(wtf), addonName)
+	os.MkdirAll(saved, 0o755)
+	os.MkdirAll(addon, 0o755)
+	os.WriteFile(filepath.Join(addon, "AZDAQ.toc"), []byte("## Version: 0.5.0\nCore.lua\nData.lua\n"), 0o644)
+	azdaqLua := filepath.Join(saved, "AZDAQ.lua")
+	os.WriteFile(azdaqLua, []byte(`
+AZDAQ_DB = {
+	["format"] = 1,
+	["me"] = { ["mk"] = "forever:5:100", ["fx"] = "H" },
+	["snapshots"] = {
+		{ ["mk"] = "forever:5:100", ["fx"] = "H", ["t"] = 1, ["items"] = {} },
+		{ ["mk"] = "forever:5:000", ["fx"] = "A", ["t"] = 2, ["items"] = {} },
+	},
+}
+`), 0o644)
+	other := filepath.Join(saved, "Auctionator.lua")
+	os.WriteFile(other, []byte(`AUCTIONATOR_PRICE_DATABASE = { ["mk"] = "not-a-market" }`), 0o644)
+
+	if got := playedMarkets([]string{other, azdaqLua}); len(got) != 2 || got[0] != "forever:5:100" || got[1] != "forever:5:000" {
+		t.Fatalf("playedMarkets = %q", got)
+	}
+
+	var asked []string
+	answer := map[string]string{
+		"forever:5:100|H": `{"v":1,"t":1796112000,"days":7,"market":"forever:5:100","faction":"H","items":{
+			"14047":"2500,2600,400,2000|1800,,2000,2100,2200,2400,2600",
+			"13468":",,,|900000,,,,,,",
+			"7":"1,1,1,1|1,1,1,1,1,1,1\"} os.exit() --",
+			"8":"1,1,1,1|1,1,1,1,1,1",
+			"-5":"1,1,1,1|1,1,1,1,1,1,1",
+			"x]=1,[9":"1,1,1,1|1,1,1,1,1,1,1"}}`,
+		"forever:5:100|N": `{"v":1,"t":1796112000,"days":7,"items":{}}`,
+		"forever:5:000|A": `{"v":1,"t":1796112001,"days":7,"items":{"7078":"100,100,5,100|100,100,100,100,100,100,100"}}`,
+	}
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/api/addon-data" {
+			http.NotFound(w, r)
+			return
+		}
+		key := r.URL.Query().Get("market") + "|" + r.URL.Query().Get("faction")
+		asked = append(asked, key)
+		if a, ok := answer[key]; ok {
+			w.Write([]byte(a))
+			return
+		}
+		w.Write([]byte(`{"v":1,"t":1796112000,"days":7,"items":{}}`))
+	}))
+	defer srv.Close()
+
+	dir := t.TempDir()
+	cfg, _ := loadConfig(dir)
+	cfg.Server, cfg.WTF, cfg.Terms = srv.URL, wtf, termsVersion
+	e := newEngine(dir, cfg, nil)
+	e.files = []string{other, azdaqLua}
+	ctx := context.Background()
+
+	// An addon from before 0.5.0 has no Data.lua: nothing is asked, nothing is written.
+	if n, err := e.refreshPrices(ctx); n != 0 || err != nil || len(asked) != 0 {
+		t.Fatalf("old addon: n=%d err=%v asked=%v", n, err, asked)
+	}
+	if v := e.pricesState(); !v.On || v.Ready {
+		t.Errorf("state with an old addon = %+v", v)
+	}
+	target := filepath.Join(addon, dataFile)
+	os.WriteFile(target, []byte("-- empty\n"), 0o644)
+
+	n, err := e.refreshPrices(ctx)
+	if err != nil || n != 3 {
+		t.Fatalf("refreshPrices = %d, %v", n, err)
+	}
+	if len(asked) != 6 {
+		t.Errorf("want 2 markets x 3 factions asked, got %v", asked)
+	}
+	got, _ := os.ReadFile(target)
+	want := `-- Price history from the AZDAQ website, written by azdaq-sync. Do not edit:
+-- it is replaced regularly. See Market.lua for the format.
+AZDAQ_DATA = { v = 1, markets = {
+["forever:5:000"] = {
+A = { t = 1796112001, n = 1, items = {
+[7078]="100,100,5,100|100,100,100,100,100,100,100",
+} },
+},
+["forever:5:100"] = {
+H = { t = 1796112000, n = 2, items = {
+[13468]=",,,|900000,,,,,,",
+[14047]="2500,2600,400,2000|1800,,2000,2100,2200,2400,2600",
+} },
+},
+} }
+`
+	if string(got) != want {
+		t.Errorf("Data.lua:\n%s\nwant:\n%s", got, want)
+	}
+	if _, err := os.Stat(target + ".azdaq-new"); err == nil {
+		t.Error("the temporary file was left behind")
+	}
+	// What we wrote is valid Lua data: the SavedVariables parser reads it back.
+	vars, err := savedvars.ParseFile(got[bytes.Index(got, []byte("AZDAQ_DATA")):])
+	if err != nil {
+		t.Fatalf("Data.lua does not parse: %v", err)
+	}
+	h := vars["AZDAQ_DATA"].(savedvars.Table).Sub("markets").Sub("forever:5:100").Sub("H")
+	if h == nil || h.Sub("items").Get(14047) != "2500,2600,400,2000|1800,,2000,2100,2200,2400,2600" {
+		t.Errorf("parsed back: %v", h)
+	}
+	if v := e.pricesState(); !v.Ready || v.Items != 3 || v.Markets != 2 || v.At == 0 {
+		t.Errorf("state after writing = %+v", v)
+	}
+
+	// Switched off, or before agreeing to the terms: nothing is asked.
+	asked = nil
+	e.cfg.NoPrices = true
+	if n, _ := e.refreshPrices(ctx); n != 0 || len(asked) != 0 || e.pricesState().On {
+		t.Errorf("switched off: n=%d asked=%v", n, asked)
+	}
+	e.cfg.NoPrices, e.cfg.Terms = false, 0
+	if n, _ := e.refreshPrices(ctx); n != 0 || len(asked) != 0 {
+		t.Errorf("terms not accepted: n=%d asked=%v", n, asked)
+	}
+	e.cfg.Terms = termsVersion
+
+	// A server that answers nonsense leaves the file as it was.
+	answer["forever:5:100|H"] = `{"v":2,"items":{}}`
+	if _, err := e.refreshPrices(ctx); err == nil {
+		t.Error("an unknown format must be an error")
+	}
+	if now, _ := os.ReadFile(target); string(now) != want {
+		t.Error("Data.lua changed although the download failed")
+	}
 }

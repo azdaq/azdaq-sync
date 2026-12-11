@@ -66,6 +66,7 @@ type Engine struct {
 	addon      addonInfo // the addon version the website offers (see addon.go)
 	addonAt    time.Time
 	app        release.Info // the build of this program the website offers (selfupdate.go)
+	prices     pricesView   // what was last written into the addon's Data.lua (prices.go)
 
 	wake chan struct{} // config changed, sign-in finished, "sync now"
 }
@@ -313,6 +314,7 @@ type stateView struct {
 	GameApp    string     `json:"gameApp"`   // "Wow.exe", or what it is called on this system
 	Tray       string     `json:"tray"`      // "系统托盘", or the menu bar
 	Addon      addonView  `json:"addon"`
+	Prices     pricesView `json:"prices"`
 	Update     updateView `json:"update"`
 	LastUpload int64      `json:"lastUpload"`
 	LastResult string     `json:"lastResult"`

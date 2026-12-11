@@ -22,13 +22,15 @@ import (
 // Installing the AZDAQ addon for the player: the program asks the website which addon
 // version is current, downloads that zip, checks it against the checksum the site gave,
 // and puts the AZDAQ folder into the game's Interface/AddOns. This is the only time the
-// program writes inside the game folder, and only when the player presses the button.
+// program writes program files inside the game folder, and only when the player presses
+// the button. (The price history in AZDAQ/Data.lua is data, written by prices.go.)
 
 const (
 	addonName      = "AZDAQ"
 	addonMaxZip    = 8 << 20 // the addon is ~12 KB; anything near this is not our addon
 	addonMaxFile   = 4 << 20
 	addonCheckFreq = 30 * time.Minute
+	pricesRetry    = time.Minute // until the first price history is written (see addonLoop)
 )
 
 // addonInfo is what GET /api/addon returns.
@@ -121,6 +123,23 @@ func (e *Engine) addonLoop(ctx context.Context) {
 		_, _ = e.refreshAddon(ctx, false)
 		_, _ = e.refreshApp(ctx)
 		e.refreshWho(ctx)
+		// Right after start the saved files may not have been found yet, and a player who
+		// has just installed the addon has not logged in with it: look again a few times
+		// before falling back to the half-hour rhythm.
+		for try := 0; ; try++ {
+			_, err := e.refreshPrices(ctx)
+			if err != nil && ctx.Err() == nil {
+				e.logf("warn", "游戏内价格数据没有更新：%v。稍后自动重试。", err)
+			}
+			if v := e.pricesState(); err != nil || v.At != 0 || !v.On || !v.Ready || try >= 9 {
+				break
+			}
+			select {
+			case <-ctx.Done():
+				return
+			case <-time.After(pricesRetry):
+			}
+		}
 		select {
 		case <-ctx.Done():
 			return

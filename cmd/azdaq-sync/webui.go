@@ -185,6 +185,7 @@ func (u *webUI) state(w http.ResponseWriter, r *http.Request) {
 	v.CanPick = u.sh.CanPick()
 	v.GameApp, v.Tray = gameApp, trayName
 	v.Addon = u.e.addonState()
+	v.Prices = u.e.pricesState()
 	v.Update = u.e.updateState(u.sh.CanSelfUpdate())
 	writeJSON(w, http.StatusOK, v)
 }
@@ -274,6 +275,7 @@ func (u *webUI) settings(w http.ResponseWriter, r *http.Request) {
 		WTF       *string `json:"wtf"`
 		Paused    *bool   `json:"paused"`
 		Autostart *bool   `json:"autostart"`
+		Prices    *bool   `json:"prices"`
 	}
 	if !readBody(w, r, &in) {
 		return
@@ -292,8 +294,11 @@ func (u *webUI) settings(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
-	if in.WTF != nil || in.Paused != nil {
+	if in.WTF != nil || in.Paused != nil || in.Prices != nil {
 		err := u.e.update(func(c *Config) {
+			if in.Prices != nil {
+				c.NoPrices = !*in.Prices
+			}
 			if in.WTF != nil {
 				c.WTF = wtf
 			}
@@ -316,6 +321,10 @@ func (u *webUI) installAddon(w http.ResponseWriter, r *http.Request) {
 	if _, err := u.e.InstallAddon(ctx); err != nil {
 		fail(w, http.StatusBadGateway, err.Error())
 		return
+	}
+	// Installing replaces the whole addon folder, the price history with it: write it again.
+	if _, err := u.e.refreshPrices(ctx); err != nil {
+		u.e.logf("warn", "游戏内价格数据没有更新：%v。稍后自动重试。", err)
 	}
 	u.state(w, r)
 }

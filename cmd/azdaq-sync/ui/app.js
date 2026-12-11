@@ -92,6 +92,12 @@ function render(st) {
   $("autostartText").textContent = "开机自动启动（只在" + tray + "运行）";
   $("trayNote").textContent = "关闭窗口后在" + tray + "继续运行";
   if (!wtfDirty && document.activeElement !== $("wtfInput")) $("wtfInput").value = st.wtfSetting || "";
+  var pr = st.prices || {};
+  $("prices").checked = !!pr.on;
+  $("pricesNow").textContent = !pr.on ? "已关闭：插件只显示你自己扫描到的价格。"
+    : !pr.ready ? "需要 0.5.0 以上的插件。装好或更新插件后自动开始。"
+    : pr.at ? "已写入 " + pr.items + " 件物品的价格，约每 30 分钟更新。游戏里 /reload 后生效。"
+    : "还没写入：进一次游戏再退出（或 /reload），让程序知道你在哪个服务器。";
   $("autostartRow").hidden = st.autostart === null;
   if (st.autostart !== null) $("autostart").checked = !!st.autostart;
 
@@ -286,6 +292,7 @@ $("wtfPick").addEventListener("click", function () {
     .then(function () { b.disabled = false; });
 });
 $("wtfInput").addEventListener("keydown", function (e) { if (e.key === "Enter") saveWTF(); });
+$("prices").addEventListener("change", function () { act(call("POST", "/api/settings", { prices: $("prices").checked })); });
 $("autostart").addEventListener("change", function () { act(call("POST", "/api/settings", { autostart: $("autostart").checked })); });
 $("previewBtn").addEventListener("click", function () {
   previewOpen = !previewOpen;

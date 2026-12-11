@@ -10,7 +10,7 @@ import (
 
 const (
 	appName       = "艾斯达克同步"
-	appVersion    = "0.1.2"
+	appVersion    = "0.1.3"
 	defaultServer = "https://www.azdaq.cn"
 	sourceURL     = "https://github.com/azdaq/azdaq-sync"
 	// termsVersion is the version of 数据共享说明 (ui/app.js TERMS). Raise it when the text
@@ -33,6 +33,9 @@ type Config struct {
 	// Terms is the version of 数据共享说明 the player agreed to; nothing is uploaded and
 	// sign-in is refused until it is termsVersion.
 	Terms int `json:"terms,omitempty"`
+	// NoPrices switches off writing the website's price history into the addon folder
+	// (prices.go). On by default: the addon's mouse-over prices need it.
+	NoPrices bool `json:"noPrices,omitempty"`
 }
 
 func configDir() (string, error) {
